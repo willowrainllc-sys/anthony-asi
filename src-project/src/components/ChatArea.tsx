@@ -31,6 +31,8 @@ import {
   ArrowDown,
   WifiOff,
   Play,
+  Ellipsis,
+  Lock,
 } from 'lucide-react';
 import { Conversation, Message, AppSettings, ChatImage, AVAILABLE_MODELS } from '../types';
 import { AntMark } from './AntLogo';
@@ -42,6 +44,7 @@ import { useVoiceOutput } from '../hooks/useVoiceOutput';
 import { parseSources, addCitations, hasPartialSourcesTail } from '../lib/citations';
 import { ArtifactCard, MobileTaskCard, QUICK_ACTIONS, agencySpecArtifact } from './TaskPanel';
 import { downloadArtifact } from '../lib/store';
+import { useSubscription, PRO_MODEL_ID } from '../lib/subscription';
 
 interface ChatAreaProps {
   conversation: Conversation | null;
@@ -181,6 +184,8 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const { isProSubscriber } = useSubscription();
   const [voiceModeOpen, setVoiceModeOpen] = useState(false);
   const [voiceTranscript, setVoiceTranscript] = useState('');
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
@@ -506,6 +511,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
           onModelClick={() => {
             setModelMenuOpen((v) => !v);
             setAttachMenuOpen(false);
+            setMoreMenuOpen(false);
           }}
         />
         {speakingMessageId && (
@@ -529,6 +535,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                     onChangeModel(m.id);
                     setModelMenuOpen(false);
                   }}
+                  data-testid={`model-option-${m.id}`}
                   className={`w-full text-left px-3 py-2.5 rounded-xl transition-colors cursor-pointer ${
                     selected ? 'bg-[#2563EB]/12' : 'hover:bg-white/5'
                   }`}
@@ -538,7 +545,13 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                     <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold bg-[#2563EB]/20 text-[#93C5FD] border border-[#2563EB]/35">
                       {m.tag}
                     </span>
-                    {selected && <Check size={14} className="text-[#93C5FD] ml-auto" />}
+                    {selected ? (
+                      <Check size={14} className="text-[#93C5FD] ml-auto" />
+                    ) : m.id === PRO_MODEL_ID && !isProSubscriber ? (
+                      <span className="flex items-center gap-1 text-[10px] font-bold text-[#93C5FD] ml-auto">
+                        <Lock size={11} /> PRO PLAN
+                      </span>
+                    ) : null}
                   </span>
                   <span className="block text-[11px] text-[#94A3B8] mt-0.5 leading-snug">
                     {m.name} — {m.description}
@@ -1280,14 +1293,18 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
             )}
           </div>
 
-          {/* Controls row: + · persona · Pro · Web Search · System prompt · mic · red send */}
-          <div className="flex items-center gap-2 mt-3 flex-wrap">
+          {/* Controls row — ONE aligned line: + · More · mic · send.
+              Everything secondary (Persona, Voice mode, Web Search,
+              System prompt) lives in the More panel; Pro lives only in
+              the top-bar toggle (paywall-gated) — no duplicate chip. */}
+          <div className="flex items-center gap-2 mt-3 flex-nowrap">
             <div className="relative shrink-0">
               <button
                 type="button"
                 onClick={() => {
                   setAttachMenuOpen((v) => !v);
                   setModelMenuOpen(false);
+                  setMoreMenuOpen(false);
                 }}
                 className="glass-chrome w-[38px] h-[38px] grid place-items-center rounded-full text-[#F8FAFC] hover:bg-white/10 transition-colors cursor-pointer"
                 title="Add — attach an image or read a link"
@@ -1331,61 +1348,96 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={onOpenSettings}
-              className="glass-chrome w-[38px] h-[38px] grid place-items-center rounded-full text-[#F8FAFC] hover:bg-white/10 transition-colors cursor-pointer shrink-0"
-              title="Persona"
-              aria-label="Persona"
-              data-testid="persona-button"
-            >
-              <CircleUserRound size={16} />
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                onChangeModel(settings.model === 'gemini-2.5-pro' ? 'gemini-2.5-flash' : 'gemini-2.5-pro')
-              }
-              aria-pressed={settings.model === 'gemini-2.5-pro'}
-              className={`glass-chrome h-[38px] px-3.5 rounded-full text-[12.5px] font-semibold cursor-pointer shrink-0 ${
-                settings.model === 'gemini-2.5-pro' ? 'text-white border-[rgba(59,130,246,.55)]' : 'text-[#94A3B8]'
-              }`}
-              style={settings.model === 'gemini-2.5-pro' ? { background: 'rgba(37,99,235,.14)' } : undefined}
-            >
-              Pro
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onToggleWebSearch(!settings.webSearch)}
-              aria-pressed={!!settings.webSearch}
-              title="Live facts are looked up automatically when an answer needs them. This control only forces a live lookup on."
-              data-testid="web-search-chip"
-              className={`glass-chrome h-[38px] px-3.5 rounded-full text-[12.5px] font-semibold cursor-pointer shrink-0 flex items-center gap-[7px] ${
-                settings.webSearch ? 'text-white border-[rgba(59,130,246,.55)]' : 'text-[#94A3B8]'
-              }`}
-              style={settings.webSearch ? { background: 'rgba(37,99,235,.14)' } : undefined}
-            >
-              <span
-                className="w-[7px] h-[7px] rounded-full shrink-0"
-                style={
-                  settings.webSearch
-                    ? { background: '#3B82F6', boxShadow: '0 0 8px rgba(37,99,235,.42)' }
-                    : { background: '#3A4150', border: '1px solid rgba(255,255,255,.15)' }
-                }
-              />
-              Web Search · {settings.webSearch ? 'Forced on' : 'Auto'}
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenSettings}
-              className="glass-chrome h-[38px] px-3.5 rounded-full text-[12.5px] font-semibold text-[#94A3B8] hover:text-white cursor-pointer shrink-0"
-              data-testid="system-prompt-button"
-            >
-              System prompt
-            </button>
+            {/* More — the single overflow for every secondary control */}
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreMenuOpen((v) => !v);
+                  setAttachMenuOpen(false);
+                  setModelMenuOpen(false);
+                }}
+                className="glass-chrome w-[38px] h-[38px] grid place-items-center rounded-full text-[#F8FAFC] hover:bg-white/10 transition-colors cursor-pointer"
+                title="More — persona, voice mode, web search, system prompt"
+                aria-label="More actions"
+                aria-haspopup="menu"
+                aria-expanded={moreMenuOpen}
+                data-testid="more-button"
+              >
+                <Ellipsis size={17} />
+              </button>
+              {moreMenuOpen && (
+                <div
+                  className="absolute bottom-full left-0 mb-2 w-64 matte-card rounded-2xl p-1.5 z-30 animate-fadeIn"
+                  role="menu"
+                  data-testid="more-menu"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      onOpenSettings();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-sm text-[#F8FAFC] hover:bg-white/5 transition-colors cursor-pointer"
+                    data-testid="more-persona"
+                    role="menuitem"
+                  >
+                    <CircleUserRound size={15} className="text-[#93C5FD]" />
+                    Persona
+                    <span className="text-[11px] text-[#64748B] ml-auto">Settings</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      openVoiceMode();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-sm text-[#F8FAFC] hover:bg-white/5 transition-colors cursor-pointer"
+                    data-testid="more-voice-mode"
+                    role="menuitem"
+                  >
+                    <AudioLines size={15} className="text-[#93C5FD]" />
+                    Voice mode
+                    <span className="text-[11px] text-[#64748B] ml-auto">Hands-free</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onToggleWebSearch(!settings.webSearch);
+                      setMoreMenuOpen(false);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-sm text-[#F8FAFC] hover:bg-white/5 transition-colors cursor-pointer"
+                    aria-pressed={!!settings.webSearch}
+                    data-testid="more-web-search"
+                    role="menuitem"
+                  >
+                    <Globe size={15} className="text-[#93C5FD]" />
+                    Web search
+                    <span className={`text-[11px] font-bold ml-auto ${settings.webSearch ? 'text-[#93C5FD]' : 'text-[#64748B]'}`}>
+                      {settings.webSearch ? 'FORCED ON' : 'AUTO'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      onOpenSettings();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-sm text-[#F8FAFC] hover:bg-white/5 transition-colors cursor-pointer"
+                    data-testid="more-system-prompt"
+                    role="menuitem"
+                  >
+                    <FileText size={15} className="text-[#93C5FD]" />
+                    System prompt
+                    <span className="text-[11px] text-[#64748B] ml-auto">Settings</span>
+                  </button>
+                  <p className="px-3 py-2 text-[11px] leading-relaxed text-[#64748B] border-t border-white/10 mt-1">
+                    Pro lives in the top bar — the toggle beside your meter. Flip it there and
+                    Asi Deep turns on with a Pro plan.
+                  </p>
+                </div>
+              )}
+            </div>
 
             <span className="flex-1" />
 
@@ -1406,17 +1458,6 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
 
             <button
               type="button"
-              onClick={openVoiceMode}
-              className="w-[38px] h-[38px] grid place-items-center rounded-full text-[#94A3B8] hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
-              title="Voice mode"
-              aria-label="Open voice mode"
-              data-testid="voice-button"
-            >
-              <AudioLines size={17} />
-            </button>
-
-            <button
-              type="button"
               onClick={handleSend}
               className="royal-send-btn w-[47px] h-[47px] grid place-items-center rounded-full text-white cursor-pointer shrink-0"
               title={isStreaming ? 'Stop generating' : 'Send'}
@@ -1426,10 +1467,14 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
               {isStreaming ? <Square size={16} fill="currentColor" /> : <ArrowUp size={19} />}
             </button>
 
-            <div className="w-full text-[11px] text-[#64748B] mt-0.5" data-testid="web-hint">
-              {webHint}
-              <span className="hidden sm:inline"> · {modelShort} counts toward your weekly meter · Answers stream in live</span>
-            </div>
+          </div>
+
+          {/* Hint line — full width UNDER the toolbar row (it used to ride
+              the row's flex-wrap; with the single-row toolbar it gets its
+              own line again). */}
+          <div className="text-[11px] text-[#64748B] mt-2" data-testid="web-hint">
+            {webHint}
+            <span className="hidden sm:inline"> · {modelShort} counts toward your weekly meter · Answers stream in live</span>
           </div>
         </div>
       </div>

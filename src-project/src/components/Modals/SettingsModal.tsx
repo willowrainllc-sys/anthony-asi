@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { X, Settings, Sparkles, Volume2, Cpu, RotateCcw, Check, Sliders, Shield, UserRound, Trash2 } from 'lucide-react';
+import { X, Settings, Sparkles, Volume2, Cpu, RotateCcw, Check, Sliders, Shield, UserRound, Trash2, Lock } from 'lucide-react';
 import { AppSettings, AVAILABLE_MODELS, PERSONA_PRESETS, DEFAULT_PERSONA } from '../../types';
 import type { AuthUser } from '../../lib/supabase';
+import { useSubscription, PRO_MODEL_ID } from '../../lib/subscription';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -18,6 +19,8 @@ interface SettingsModalProps {
    * pretending anything was deleted.
    */
   onDeleteAccount?: () => Promise<boolean>;
+  /** Free user tapped the locked Pro model — hand off to the paywall. */
+  onProUpsell?: () => void;
   onExportAll?: () => void;
   onDeleteAllConversations?: () => void;
   conversationCount?: number;
@@ -30,10 +33,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
   user,
   onDeleteAccount,
+  onProUpsell,
   onExportAll,
   onDeleteAllConversations,
   conversationCount,
 }) => {
+  const { isProSubscriber } = useSubscription();
   const [current, setCurrent] = useState<AppSettings>({ ...settings });
   // Gap-closure fix: re-sync the editor every time the modal opens, so a
   // persona picked on the Characters screen (or any outside change) is
@@ -241,10 +246,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="space-y-3">
                 {AVAILABLE_MODELS.map((m) => {
                   const isSelected = current.model === m.id;
+                  // Pro model is paywall-gated: on a free plan the row is
+                  // locked and tapping it hands off to the paywall instead
+                  // of selecting the model. (App's Save handler is the
+                  // backstop if a selection ever slips through.)
+                  const locked = m.id === PRO_MODEL_ID && !isProSubscriber;
                   return (
                     <div
                       key={m.id}
-                      onClick={() => setCurrent({ ...current, model: m.id })}
+                      data-testid={locked ? 'settings-model-pro-locked' : undefined}
+                      onClick={() => {
+                        if (locked) {
+                          onProUpsell?.();
+                          return;
+                        }
+                        setCurrent({ ...current, model: m.id });
+                      }}
                       className={`p-4 rounded-xl border transition-all cursor-pointer flex items-start justify-between gap-3 ${
                         isSelected
                           ? 'bg-[#2563EB]/10 border-[#2563EB] shadow-md shadow-black/40'
@@ -257,8 +274,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-white/20 text-[#93C5FD] border border-white/30">
                             {m.tag}
                           </span>
+                          {locked && (
+                            <span className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-[#2563EB]/20 text-[#93C5FD] border border-[#2563EB]/40">
+                              <Lock size={10} /> PRO PLAN
+                            </span>
+                          )}
                         </div>
-                        <p className="text-xs text-[#94A3B8]">{m.description}</p>
+                        <p className="text-xs text-[#94A3B8]">
+                          {locked ? `${m.description} Locked on the free plan — tap to see Pro.` : m.description}
+                        </p>
                       </div>
                       <div
                         className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 mt-0.5 ${

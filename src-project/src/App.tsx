@@ -52,6 +52,13 @@ import {
 } from './lib/store';
 import { TaskRail, ArtifactViewer, QuickAction } from './components/TaskPanel';
 import { MEmblem } from './components/AntLogo';
+import { PaywallModal } from './components/Modals/PaywallModal';
+import {
+  SubscriptionProvider,
+  useSubscription,
+  PRO_MODEL_ID,
+  FREE_MODEL_ID,
+} from './lib/subscription';
 
 const STORAGE_SETTINGS_KEY = 'anthony_asi_settings_v1';
 const MEMORY_ENABLED_KEY = 'anthony_asi_memory_enabled_v1';
@@ -75,10 +82,18 @@ function extractMemoryRequest(text: string): string | null {
   return fact.charAt(0).toUpperCase() + fact.slice(1) + '.';
 }
 
-export default function App() {
+function AppShell() {
   /* ---------------- Auth ---------------- */
   const [user, setUser] = useState<AuthUser | null>(() => currentUser());
   const scope = user?.id || GUEST_SCOPE;
+
+  /* ------------- Subscription (single source of truth) ------------- */
+  const subscription = useSubscription();
+  const { setScope: setSubscriptionScope, isProSubscriber } = subscription;
+  useEffect(() => {
+    setSubscriptionScope(scope);
+  }, [scope, setSubscriptionScope]);
+  const [paywallOpen, setPaywallOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -879,6 +894,37 @@ export default function App() {
     setSettings((prev) => ({ ...prev, model: modelId }));
   }, []);
 
+  /**
+   * THE Pro gate — every model-change request from the UI (composer,
+   * model menu, top-bar toggle, world screens) funnels through here.
+   * Asking for the Pro model without an active subscription opens the
+   * paywall and changes NOTHING: Pro never activates on a free plan.
+   * Switching away from Pro is always allowed.
+   */
+  const requestModelChange = useCallback(
+    (modelId: string) => {
+      if (modelId === PRO_MODEL_ID && !isProSubscriber) {
+        setPaywallOpen(true);
+        return;
+      }
+      handleChangeModel(modelId);
+    },
+    [handleChangeModel, isProSubscriber]
+  );
+
+  // Gate enforcement for state the gate never saw being set — e.g.
+  // settings persisted before the paywall existed, holding the Pro model
+  // on a free plan. Once the subscription record for this scope is
+  // known, a free session is stepped back down to the free model.
+  useEffect(() => {
+    if (subscription.scope !== scope) return;
+    if (!isProSubscriber && settings.model === PRO_MODEL_ID) {
+      setSettings((prev) =>
+        prev.model === PRO_MODEL_ID ? { ...prev, model: FREE_MODEL_ID } : prev
+      );
+    }
+  }, [subscription.scope, scope, isProSubscriber, settings.model]);
+
   const handleGenerateImageDirectly = useCallback(
     async (prompt: string) => {
       await handleSendMessage(`create image of ${prompt}`);
@@ -915,11 +961,12 @@ export default function App() {
         ? 'Asi Lite'
         : 'Asi Fast';
   const isPro = settings.model === 'gemini-2.5-pro';
-  const handleTogglePro = () =>
-    setSettings((prev) => ({
-      ...prev,
-      model: prev.model === 'gemini-2.5-pro' ? 'gemini-2.5-flash' : 'gemini-2.5-pro',
-    }));
+  // The ONE Pro control (top-bar toggle). Off → always allowed; on →
+  // through the paywall gate, so a free user gets the paywall, not Pro.
+  const handleTogglePro = () => {
+    if (isPro) handleChangeModel(FREE_MODEL_ID);
+    else requestModelChange(PRO_MODEL_ID);
+  };
   const topBarProps = {
     onOpenSidebar: () => setIsSidebarOpen(true),
     modelShort,
@@ -1061,7 +1108,7 @@ export default function App() {
           onSelectImagePreview={(url) => setPreviewImageUrl(url)}
           onGenerateImageDirectly={handleGenerateImageDirectly}
           onToggleWebSearch={handleToggleWebSearch}
-          onChangeModel={handleChangeModel}
+          onChangeModel={requestModelChange}
           usageUsed={usage.used}
           firstName={firstName}
           memoryNote={memoryNote}
@@ -1117,7 +1164,24 @@ export default function App() {
       <SettingsModal
         isOpen={isSettingsOpen}
         settings={settings}
-        onSave={(newSettings) => setSettings(newSettings)}
+        onSave={(newSettings) => {
+          // Backstop gate: even if a Pro selection reaches Save, a free
+          // plan never lands on the Pro model — the rest of the settings
+          // still save, the model stays put, and the paywall opens.
+          if (newSettings.model === PRO_MODEL_ID && !isProSubscriber) {
+            setSettings({
+              ...newSettings,
+              model: settings.model === PRO_MODEL_ID ? FREE_MODEL_ID : settings.model,
+            });
+            setPaywallOpen(true);
+            return;
+          }
+          setSettings(newSettings);
+        }}
+        onProUpsell={() => {
+          setIsSettingsOpen(false);
+          setPaywallOpen(true);
+        }}
         onClose={() => setIsSettingsOpen(false)}
         user={user}
         onDeleteAccount={handleDeleteAccount}
@@ -1125,6 +1189,8 @@ export default function App() {
         onDeleteAllConversations={handleDeleteAllConversations}
         conversationCount={conversations.length}
       />
+
+      <PaywallModal isOpen={paywallOpen} onClose={() => setPaywallOpen(false)} />
 
       <ImageModal imageUrl={previewImageUrl} onClose={() => setPreviewImageUrl(null)} />
 
@@ -1134,5 +1200,13 @@ export default function App() {
         onClose={() => setAuthModal(null)}
       />
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <SubscriptionProvider>
+      <AppShell />
+    </SubscriptionProvider>
   );
 }
