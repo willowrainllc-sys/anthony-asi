@@ -1,0 +1,6 @@
+{
+  "name": "Anthony Asi",
+  "description": "Dark storm-inspired personal AI assistant web app with streaming Gemini chat, voice I/O, multimodal vision, customizable builder persona, and rapid workspace tools.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

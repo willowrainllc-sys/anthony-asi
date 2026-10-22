@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Anthony Asi</title>
+    <meta name="description" content="Personal AI assistant with its own computer: real agent tasks, artifacts, streaming chat, live weather and web answers with sources, voice mode, visible memory, and per-user accounts." />
+    <meta property="og:title" content="Anthony Asi" />
+    <meta property="og:description" content="Personal AI assistant with real agent tasks and artifacts, streaming chat, live weather and web answers with sources, voice mode, visible memory, and per-user accounts." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#000000" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/icons/icon-512.png" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){})})}</script>
+    <link rel="stylesheet" href="/fonts/fonts.css" />
+    <!-- CRITICAL SHELL STYLES (inlined): first paint is branded obsidian —
+         never a blank white flash — before any bundle loads. -->
+    <style>
+      html,body{background:#000;margin:0;padding:0}
+      #boot-splash{position:fixed;inset:0;z-index:9999;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-family:Inter,system-ui,sans-serif;transition:opacity .35s ease}
+      #boot-splash .m{width:64px;height:64px;border-radius:16px;background:#000;border:1px solid rgba(96,165,250,.5);box-shadow:0 0 22px rgba(37,99,235,.65);display:flex;align-items:center;justify-content:center;font-size:37px;font-weight:900;background:linear-gradient(90deg,#1d4ed8,#60a5fa,#fff);-webkit-background-clip:text;background-clip:text;color:transparent;animation:bootp 1.6s ease-in-out infinite}
+      @keyframes bootp{50%{box-shadow:0 0 36px rgba(59,130,246,.9)}}
+      #boot-splash .t{color:#fff;font-weight:900;letter-spacing:.04em;font-size:18px}
+      #boot-splash .s{color:#93c5fd;font-size:11px;letter-spacing:.18em;text-transform:uppercase}
+      #boot-splash .bar{width:160px;height:4px;border-radius:999px;background:#0c101d;overflow:hidden}
+      #boot-splash .bar i{display:block;height:100%;width:50%;background:linear-gradient(90deg,#1d4ed8,#3b82f6);animation:boots 1.2s ease-in-out infinite}
+      @keyframes boots{0%,100%{transform:translateX(-60%)}50%{transform:translateX(160%)}}
+      #boot-splash .err{display:none;color:#fca5a5;font-size:13px;max-width:300px;text-align:center;line-height:1.5}
+      #boot-splash .err button{margin-top:10px;background:linear-gradient(135deg,#1d4ed8,#2563eb,#3b82f6);color:#fff;border:1px solid rgba(147,197,253,.6);border-radius:999px;padding:10px 22px;font-weight:700;cursor:pointer;min-height:44px}
+    </style>
+  </head>
+  <body>
+    <!-- LAUNCH BOOT splash: shown while the app initializes; the app shell
+         paints underneath and main.tsx removes this node on mount. If the
+         bundle never arrives, the error state below offers a real Retry —
+         never an infinite spinner. -->
+    <div id="boot-splash" role="status" aria-label="Loading Anthony Asi">
+      <div class="m">M</div>
+      <div class="t">ANTHONY ASI</div>
+      <div class="s">Creative Superintelligence</div>
+      <div class="bar"><i></i></div>
+      <div class="err" id="boot-err">
+        The app could not load. Check your connection and try again.
+        <br /><button onclick="location.reload()">Retry</button>
+      </div>
+    </div>
+    <script>
+      setTimeout(function () {
+        var root = document.getElementById('root');
+        if (!root || !root.hasChildNodes()) {
+          var e = document.getElementById('boot-err');
+          if (e) e.style.display = 'block';
+        }
+      }, 9000);
+    </script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

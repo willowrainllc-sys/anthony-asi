@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+local-maven/
+*.zip
+*.apk
+*.aab
+netlify-deploy/
+qa-rebuild/
+reskin/
+variants/
+.env*
+!.env.example
+*.keystore
+*.jks
+local.properties
