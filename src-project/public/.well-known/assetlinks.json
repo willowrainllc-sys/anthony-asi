@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.anthonyasi.app",
+      "sha256_cert_fingerprints": [
+        "1B:3C:B5:CF:55:84:48:16:DD:5F:00:76:B5:54:B3:A8:B9:F3:12:F0:45:91:D9:63:4C:DF:F0:4E:50:EA:3B:DC"
+      ]
+    }
+  }
+]

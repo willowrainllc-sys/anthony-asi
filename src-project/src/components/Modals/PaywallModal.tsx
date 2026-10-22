@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { X, Sparkles, Check, ShieldCheck } from 'lucide-react';
+import { X, Sparkles, Check, ShieldCheck, Info } from 'lucide-react';
+import { isTwaContext } from '../../lib/platform';
 
 interface PaywallModalProps {
   isOpen: boolean;
@@ -19,6 +20,14 @@ interface PaywallModalProps {
  * record may only be granted server-side by the Stripe webhook, never
  * by this modal). Until then Subscribe does NOT charge anything and
  * does NOT grant Pro; it says so, in plain words, in the UI.
+ *
+ * PLAY / TWA CONTEXT (Payments policy — play-store-readiness.md §5,
+ * Route D): inside the Android app (TWA), the purchase path is
+ * SUPPRESSED entirely — no plan screen, no Subscribe CTA, no link or
+ * flow toward any checkout. The modal shows a neutral informational
+ * state instead: Pro exists, it is arranged outside the app, and
+ * subscribers simply have it when signed in. Detection lives in
+ * lib/platform.ts (`isTwaContext`) — never re-check it ad hoc here.
  */
 export const PaywallModal: React.FC<PaywallModalProps> = ({ isOpen, onClose }) => {
   const [step, setStep] = useState<'pitch' | 'plan'>('pitch');
@@ -40,6 +49,10 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ isOpen, onClose }) =
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
+
+  // Route D: inside the Android app there is no purchase path at all —
+  // the pitch/plan surfaces below are for the open web only.
+  const inTwa = isTwaContext();
 
   const perks = [
     'Asi Deep — the flagship Gemini 2.5 Pro model, reasoning at full depth on hard problems',
@@ -72,7 +85,11 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ isOpen, onClose }) =
             <div>
               <h2 className="text-base font-bold text-white">Anthony Asi Pro</h2>
               <p className="text-xs text-[#94A3B8]">
-                {step === 'pitch' ? 'The strongest model, behind one plan' : 'Pro plan'}
+                {inTwa
+                  ? 'How Pro works in this app'
+                  : step === 'pitch'
+                    ? 'The strongest model, behind one plan'
+                    : 'Pro plan'}
               </p>
             </div>
           </div>
@@ -86,7 +103,31 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ isOpen, onClose }) =
           </button>
         </div>
 
-        {step === 'pitch' ? (
+        {inTwa ? (
+          <div className="p-5 space-y-4 overflow-y-auto" data-testid="paywall-twa-info">
+            <div className="flex items-start gap-2.5">
+              <Info size={16} className="text-[#93C5FD] shrink-0 mt-0.5" />
+              <p className="text-sm leading-relaxed text-[#F8FAFC]">
+                Pro is the plan behind Asi Deep, the strongest model. You're using the
+                Anthony Asi Android app, and subscriptions aren't arranged inside this
+                app — Pro is managed outside the app, so there's nothing to buy here.
+              </p>
+            </div>
+            <p className="text-sm leading-relaxed text-[#CBD5E1]">
+              If you already have Pro, just sign in — Pro is on automatically for
+              subscribers, in the app exactly as everywhere else. Everything else
+              stays free: chat, web lookups, weather, images, and your weekly meter
+              of deep answers.
+            </p>
+            <button
+              onClick={onClose}
+              className="w-full h-[40px] rounded-full text-sm font-semibold text-[#94A3B8] hover:text-white transition-colors cursor-pointer"
+              data-testid="paywall-dismiss"
+            >
+              Got it
+            </button>
+          </div>
+        ) : step === 'pitch' ? (
           <div className="p-5 space-y-4 overflow-y-auto">
             <p className="text-sm leading-relaxed text-[#F8FAFC]">
               You're on the free plan, so Pro stays off. Pro is for the moments Asi Fast isn't

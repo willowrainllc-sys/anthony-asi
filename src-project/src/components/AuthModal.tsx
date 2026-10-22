@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Mail, X } from 'lucide-react';
-import { signInWithEmail, signInWithGoogle } from '../lib/supabase';
+import { signInWithEmail } from '../lib/supabase';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -12,7 +12,15 @@ interface AuthModalProps {
 /**
  * Guest-first auth (blueprint §3): the app works fully as a guest; this
  * modal is the account ask — after the first answer ("save your work") or
- * from the account row. Email magic link + Google via Supabase Auth.
+ * from the account row. Email magic link via Supabase Auth.
+ *
+ * NOTE — no Google button here on purpose: every OAuth provider is
+ * currently DISABLED in the Supabase project, so a "Continue with
+ * Google" control navigated users to a raw provider error (a Broken
+ * Functionality risk in Play review — see play-store-readiness.md
+ * §4.5/§7). The control returns only when BOTH re-enable conditions
+ * in the JSX below are met. Email magic link is the sign-in path
+ * until then.
  */
 export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, context, onClose }) => {
   const [email, setEmail] = useState('');
@@ -88,19 +96,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, context, onClose }
             </div>
           ) : (
             <div className="mt-5 space-y-3">
-              <button
-                onClick={() => signInWithGoogle()}
-                className="w-full flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl bg-[#F8FAFC] text-[#030306] font-bold text-sm hover:bg-white transition-colors cursor-pointer"
-              >
-                <span className="font-serif-display font-bold text-base leading-none">G</span>
-                Continue with Google
-              </button>
-
-              <div className="flex items-center gap-3 text-[11px] text-[#64748B]">
-                <span className="flex-1 h-px bg-white/10" />
-                or with email
-                <span className="flex-1 h-px bg-white/10" />
-              </div>
+              {/*
+                RE-ENABLE GOOGLE SIGN-IN HERE only when both are true:
+                  1. The Google provider is enabled in the Supabase
+                     project's Auth settings (owner-side console step —
+                     needs the Google OAuth client credentials), and
+                  2. This app's origin is on the project's redirect-URL
+                     whitelist.
+                Then restore the "Continue with Google" button wired to
+                signInWithGoogle() from lib/supabase.ts (kept dormant
+                there). Until then the button stays hidden: showing it
+                sends users to a provider error page.
+              */}
 
               <div className="flex gap-2">
                 <div className="relative flex-1">

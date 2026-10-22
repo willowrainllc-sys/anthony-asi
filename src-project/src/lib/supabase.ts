@@ -114,7 +114,17 @@ export async function signInWithEmail(email: string): Promise<void> {
   });
 }
 
-/** Google OAuth — full-page redirect to Google via Supabase. */
+/**
+ * Google OAuth — full-page redirect to Google via Supabase.
+ *
+ * DORMANT — do not wire this to any visible control yet. Every OAuth
+ * provider is disabled in the Supabase project today, so calling this
+ * lands users on a raw provider error. The "Continue with Google"
+ * control in AuthModal.tsx was removed for exactly that reason; it
+ * returns only when the Google provider is enabled in the project's
+ * Auth settings AND this app's origin is on the redirect-URL
+ * whitelist (both owner-side console steps).
+ */
 export function signInWithGoogle(): void {
   const redirect = encodeURIComponent(window.location.origin + '/');
   window.location.href = `${SUPABASE_URL}/auth/v1/authorize?provider=google&redirect_to=${redirect}`;
