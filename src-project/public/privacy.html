@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Privacy Policy — Anthony Asi</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #080b13;
+    color: #e6edf7;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.65;
+  }
+  main {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 48px 24px 72px;
+  }
+  h1 { color: #38bdf8; font-size: 2rem; margin: 0 0 8px; }
+  h2 { color: #38bdf8; font-size: 1.25rem; margin: 32px 0 8px; }
+  p, li { font-size: 1rem; }
+  ul, ol { padding-left: 22px; }
+  a { color: #38bdf8; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .back { display: inline-block; margin-bottom: 24px; }
+  .meta { color: #9fb3c8; font-size: 0.95rem; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="/">&larr; Back to Anthony Asi</a>
+  <h1>Privacy Policy</h1>
+  <p class="meta">Effective: October 21, 2026</p>
+
+  <h2>What this service is</h2>
+  <p>Anthony Asi is an AI chat assistant web app, created and operated by Anthony Asi
+  (business contact: Willow Rain Company LLC). This page explains, in plain language,
+  what information the app stores when you use it and what choices you have.</p>
+
+  <h2>Accounts</h2>
+  <p>You can use Anthony Asi as a guest, with no account. If you create an account
+  (by email sign-in link or Google sign-in), your work is saved to your account so
+  it follows you across devices. Accounts are provided through Supabase Auth.
+  Each account gets its own user ID, and your data is stored under that ID only —
+  other users cannot see it.</p>
+
+  <h2>What your account stores</h2>
+  <p>When you are signed in, the app stores the following, tied to your user ID:</p>
+  <ul>
+    <li><strong>Account information</strong> — your email address and user ID,
+    managed by Supabase Auth (our authentication provider).</li>
+    <li><strong>Conversations</strong> — your chats: the messages you send and the
+    assistant's replies, plus conversation titles and settings attached to them
+    (such as persona and model choices).</li>
+    <li><strong>Memories</strong> — the facts you ask the assistant to remember.
+    These are the same memories shown on the app's Memory page; there is no
+    hidden second store. You can view, edit, export, and delete them in the app.</li>
+    <li><strong>Usage</strong> — a simple count of metered AI calls you make in a
+    week (the count behind the usage meter in the app). It is a number, not a
+    record of what you asked.</li>
+    <li><strong>Images and audio you choose to submit</strong> — if you attach an
+    image or use voice features, that content is processed to generate a response
+    (for example, describing an image or speaking a reply aloud).</li>
+  </ul>
+  <p>As a guest, your conversation history and settings are kept only in your own
+  browser's local storage, on your device. If you later sign in, that guest work
+  moves into your account.</p>
+
+  <h2>Session logging</h2>
+  <p>For account security, we keep a short-lived events record for each account.
+  One record is written when you:</p>
+  <ul>
+    <li>sign up,</li>
+    <li>log in,</li>
+    <li>log out, or</li>
+    <li>have a session revoked (signed out everywhere, for example when an
+    account is deleted or an administrator ends your sessions).</li>
+  </ul>
+  <p>Each record holds only: your user ID, the type of event, a device label
+  (the kind of browser/device, not a device serial number), a
+  <strong>hashed</strong> version of the IP address, and the time.
+  <strong>We never store raw IP addresses in this log</strong> — the address is
+  turned into a one-way hash first, so the original address cannot be read back
+  from it. These records are visible only to the operator (through the service
+  dashboard) for spotting account abuse and answering your questions about your
+  account; you cannot be tracked across the web with them.</p>
+
+  <h2>The 7-day rule</h2>
+  <ul>
+    <li><strong>Session logs are short-lived.</strong> Event records described
+    above are automatically deleted after <strong>7 days</strong>. They are not
+    kept longer for any purpose.</li>
+    <li><strong>Account deletion.</strong> When you delete your account (see
+    below), two things happen right away: your account is marked deleted
+    (a "soft delete") and all of your signed-in sessions are revoked
+    immediately, everywhere.</li>
+    <li><strong>7-day grace period.</strong> For 7 days after you delete your
+    account, you can cancel the deletion simply by signing back in — your
+    account and data come back as they were.</li>
+    <li><strong>Hard purge.</strong> After the 7-day grace period ends, your
+    data is permanently erased ("hard purged"): your conversations, messages,
+    memories, usage records, event records, account markers, and your
+    authentication record are deleted. This cannot be undone.</li>
+  </ul>
+
+  <h2>How AI processing works</h2>
+  <p>To generate responses, the app sends the content you submit to third-party AI
+  model providers — currently Google's Gemini API — through our server-side
+  functions. Those providers process the content to return a response. Their
+  handling of API data is governed by their own terms and privacy policies. Do not
+  submit sensitive personal information (passwords, financial details, health
+  records, or anything similar) in chat — the assistant does not need it and it
+  should not be sent through an AI chat tool.</p>
+
+  <h2>Who processes your data</h2>
+  <ul>
+    <li><strong>Supabase</strong> is our data processor for accounts and stored
+    app data: it runs the authentication service and the database where your
+    account information, conversations, memories, usage counts, and session
+    event records are stored.</li>
+    <li><strong>Netlify</strong> hosts the site and may process basic technical
+    information, such as IP addresses and request logs, as part of delivering
+    and securing the site.</li>
+    <li><strong>Google (Gemini API)</strong> processes the content you submit in
+    chat to generate responses, as described above.</li>
+  </ul>
+
+  <h2>What we do not do</h2>
+  <ul>
+    <li><strong>We do not sell your personal data.</strong> Not to advertisers,
+    not to data brokers, not to anyone.</li>
+    <li>We do not share your information with data brokers.</li>
+    <li>Your chats are not used by us to train models.</li>
+  </ul>
+
+  <h2>Your choices</h2>
+  <ul>
+    <li><strong>Clear your history:</strong> you can delete conversations and
+    memories at any time from within the app. Guest data can also be cleared by
+    clearing your browser's site data for this site.</li>
+    <li><strong>Delete your account:</strong> signed-in users can delete their
+    account from Settings → Account in the app. The full process — including
+    how to ask by email if you cannot sign in — is explained on our
+    <a href="/delete-account.html">account deletion page</a>. The 7-day rule
+    above applies.</li>
+    <li><strong>Choose what you share:</strong> you control what you type or attach.
+    Avoid submitting personal or sensitive information.</li>
+  </ul>
+
+  <h2>Children</h2>
+  <p>This app is not directed at children under 13, and we do not knowingly collect
+  personal information from children under 13.</p>
+
+  <h2>Changes to this policy</h2>
+  <p>If this policy changes, the updated version will be posted on this page with a
+  new effective date.</p>
+
+  <h2>Contact</h2>
+  <p>Questions about privacy — or any request about your data — can be sent to
+  <a href="mailto:willow.rain.llc@gmail.com">willow.rain.llc@gmail.com</a>.</p>
+</main>
+</body>
+</html>
