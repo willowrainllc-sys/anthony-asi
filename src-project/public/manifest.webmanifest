@@ -1,0 +1,67 @@
+{
+  "background_color": "#080b13",
+  "description": "Anthony Asi \u2014 Builder's Right Hand. Streaming AI chat, voice, and image tools in a dark storm theme.",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "144x144",
+      "src": "/icons/icon-144.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "192x192",
+      "src": "/icons/icon-192.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "512x512",
+      "src": "/icons/icon-512.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "512x512",
+      "src": "/icons/icon-maskable-512.png",
+      "type": "image/png"
+    }
+  ],
+  "lang": "en",
+  "name": "Anthony Asi",
+  "orientation": "portrait",
+  "scope": "/",
+  "short_name": "Anthony Asi",
+  "start_url": "/",
+  "theme_color": "#080b13",
+  "id": "/",
+  "categories": [
+    "productivity",
+    "utilities"
+  ],
+  "related_applications": [
+    {
+      "platform": "play",
+      "id": "com.anthonyasi.app",
+      "url": "https://play.google.com/store/apps/details?id=com.anthonyasi.app"
+    }
+  ],
+  "prefer_related_applications": false,
+  "screenshots": [
+    {
+      "src": "/screenshots/shot-1-main.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Anthony Asi chat"
+    },
+    {
+      "src": "/screenshots/shot-2-full.png",
+      "sizes": "1080x1600",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Anthony Asi full view"
+    }
+  ]
+}
