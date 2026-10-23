@@ -13,7 +13,17 @@ export default async (req: Request): Promise<Response> => {
     return jsonResponse({ error: 'Method not allowed' }, 405);
   }
 
-  let service: unknown = new URL(req.url).searchParams.get('service') || undefined;
+  const url = new URL(req.url);
+  let service: unknown = url.searchParams.get('service') || undefined;
+  if (!service) {
+    // Path fallback: /api/connectors/<name> or /.netlify/functions/connectors/<name>.
+    // (The toml rewrite's ?service= query is dropped by Netlify in practice —
+    // verified live Oct 23, 2026 — so the name is also carried in the path.)
+    const last = url.pathname.split('/').filter(Boolean).pop();
+    if (last && last !== 'connectors' && (last === 'all' || isConnectorName(last))) {
+      service = last;
+    }
+  }
   if (!service && req.method === 'POST') {
     try {
       const body = await req.json();
