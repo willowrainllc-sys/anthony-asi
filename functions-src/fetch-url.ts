@@ -15,7 +15,7 @@
 // the realistic cases (direct private IPs, hostnames that resolve privately,
 // open redirects into the LAN).
 import { lookup } from 'node:dns/promises';
-import { jsonResponse } from './lib';
+import { jsonResponse, corsPreflightResponse } from './lib';
 
 const MAX_REDIRECTS = 3;
 const TIMEOUT_MS = 10_000;
@@ -307,6 +307,7 @@ async function fetchReadable(startUrl: URL): Promise<{ finalUrl: string; title: 
 // ---- Handler ------------------------------------------------------------------
 
 export default async (req: Request): Promise<Response> => {
+  if (req.method === 'OPTIONS') return corsPreflightResponse();
   if (req.method !== 'POST') {
     return jsonResponse({ error: 'Method not allowed' }, 405);
   }

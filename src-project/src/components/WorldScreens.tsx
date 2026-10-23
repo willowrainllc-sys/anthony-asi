@@ -12,7 +12,7 @@ import { TopBar } from './TopBar';
  * History (grouped recents) and Jobs (work conversations).
  */
 
-export type WorldView = 'characters' | 'domain' | 'burn' | 'stake' | 'api' | 'image' | 'history' | 'jobs';
+export type WorldView = 'characters' | 'domain' | 'burn' | 'stake' | 'api' | 'image' | 'history' | 'jobs' | 'browser' | 'connectors' | 'computer';
 
 interface ShellProps {
   onOpenSidebar: () => void;

@@ -20,7 +20,9 @@
 //     weather from the tool data, real headlines from a public news feed
 //     with sources, then the built-in response engine. Persona refusals of
 //     general questions are not part of any path.
-import { DEFAULT_PERSONA, generateAnthonyAsiResponse, getAI, jsonResponse } from './lib';
+import { DEFAULT_PERSONA, generateAnthonyAsiResponse, getAI, jsonResponse, CORS_HEADERS, corsPreflightResponse } from './lib';
+import { browseUrl, parseTargetUrl } from './browse-core';
+import { checkConnector, CONNECTOR_NAMES, isConnectorName, ConnectorName, ConnectorStatus } from './connectors-core';
 import {
   isWeatherQuery,
   needsLiveData,
@@ -34,6 +36,7 @@ import {
 } from './weather-core';
 
 export default async (req: Request): Promise<Response> => {
+  if (req.method === 'OPTIONS') return corsPreflightResponse();
   if (req.method !== 'POST') {
     return jsonResponse({ error: 'Method not allowed' }, 405);
   }
@@ -88,6 +91,115 @@ export default async (req: Request): Promise<Response> => {
         ? `${persona}\n\n[LIVE TOOL DATA — weather from Open-Meteo, fetched just now]\n${formatWeatherText(weatherData)}\nAnswer the user's weather question directly from this data, conversationally. Cite Open-Meteo as source [1].`
         : persona;
 
+      /* ------------- Agent tool routing (browse / scrape / connectors) -------------
+       * The assistant works like the owner's main agent: it CALLS tools and
+       * answers from what they return. Deterministic routes run first (a URL
+       * in the message → browse_page; a named business system → connector
+       * status). When Gemini is available, a function-calling pass then lets
+       * the model itself request tools (max 4 rounds). A tool failing never
+       * fails the chat — results are best-effort context, and the fallback
+       * ladder below can compose an answer from tool results alone. */
+      interface ToolOutcome {
+        name: string;
+        ok: boolean;
+        summary: string;
+        sourceUrl?: string;
+        sourceTitle?: string;
+      }
+      const toolOutcomes: ToolOutcome[] = [];
+      const toolContextBlocks: string[] = [];
+
+      const runBrowseTool = async (rawUrl: string): Promise<void> => {
+        try {
+          const r = await browseUrl(parseTargetUrl(rawUrl));
+          toolOutcomes.push({
+            name: 'browse_page',
+            ok: true,
+            summary: `Opened "${r.title || r.url}" — ${r.text.length} chars of text, ${r.links.length} links${r.price ? `, price ${r.price}` : ''}.`,
+            sourceUrl: r.url,
+            sourceTitle: r.title || r.url,
+          });
+          toolContextBlocks.push(
+            `[TOOL RESULT — browse_page ${r.url}]\nTitle: ${r.title || '(untitled)'}\n` +
+              (r.description ? `Description: ${r.description}\n` : '') +
+              (r.price ? `Price: ${r.price}\n` : '') +
+              `Page text:\n${r.text.slice(0, 6000)}`
+          );
+        } catch (err: any) {
+          toolOutcomes.push({
+            name: 'browse_page',
+            ok: false,
+            summary: `Could not open ${rawUrl}: ${err?.message || 'fetch failed'}`,
+          });
+          toolContextBlocks.push(
+            `[TOOL RESULT — browse_page ${rawUrl}] FAILED: ${err?.message || 'fetch failed'}. Tell the user plainly the page could not be opened and why; do not invent its contents.`
+          );
+        }
+      };
+
+      const runConnectorTool = async (service: ConnectorName | 'all'): Promise<void> => {
+        const names = service === 'all' ? CONNECTOR_NAMES : [service];
+        const statuses: ConnectorStatus[] = [];
+        for (const n of names) statuses.push(await checkConnector(n));
+        for (const s of statuses) {
+          toolOutcomes.push({
+            name: 'connector_status',
+            ok: true,
+            summary: s.connected
+              ? `${s.service}: connected — ${Object.entries(s.summary || {}).map(([k, v]) => `${k}: ${v}`).join(', ')}`
+              : s.setup === 'owner'
+                ? `${s.service}: not connected yet — owner setup needed (server key not set: ${(s.missing || []).join(', ')})`
+                : `${s.service}: check failed — ${s.error || 'unknown error'}`,
+          });
+        }
+        toolContextBlocks.push(
+          `[TOOL RESULT — connector_status]\n${statuses
+            .map((s) =>
+              s.connected
+                ? `${s.service}: CONNECTED — ${JSON.stringify(s.summary)}`
+                : s.setup === 'owner'
+                  ? `${s.service}: NOT CONNECTED — owner setup needed (missing env: ${(s.missing || []).join(', ')})`
+                  : `${s.service}: ERROR — ${s.error}`
+            )
+            .join('\n')}\nAnswer from this live status. If a connector is not set up, say so plainly and name what the owner still needs to connect — never invent store data.`
+        );
+      };
+
+      // Deterministic routes — a shared link always gets opened; a named
+      // business system always gets its live status checked.
+      const urlMatch = userPromptText.match(/https?:\/\/[^\s<>"')\]]+/i);
+      const connectorKeyword = (Object.keys({
+        shopify: 'shopify', printful: 'printful', square: 'square', twilio: 'twilio',
+        stripe: 'stripe', github: 'github', supabase: 'supabase',
+      }) as ConnectorName[]).find((n) => new RegExp(`\\b${n}\\b`, 'i').test(userPromptText));
+      const genericConnectorAsk =
+        /\b(my|the|our)\s+(store|shop|business|apps|systems|connectors)\b/i.test(userPromptText) ||
+        /\bstore status\b|\bconnector/i.test(userPromptText);
+
+      if (urlMatch && !hasImage) {
+        await runBrowseTool(urlMatch[0].replace(/[.,;!?]+$/, ''));
+      }
+      if (connectorKeyword) {
+        await runConnectorTool(connectorKeyword);
+      } else if (genericConnectorAsk && !urlMatch) {
+        await runConnectorTool('all');
+      }
+
+      const buildToolContext = () =>
+        toolContextBlocks.length
+          ? `\n\n[LIVE TOOL RESULTS — fetched just now by your tools]\n${toolContextBlocks.join('\n\n')}\nAnswer the user from these results. Do not claim you cannot browse the web or check connected systems.`
+          : '';
+      let answerPersona = toolContextBlocks.length
+        ? `${effectivePersona}${buildToolContext()}`
+        : effectivePersona;
+
+      // A composed answer built purely from tool results (fallback ladder).
+      const composeToolAnswer = (): string | null => {
+        if (!toolOutcomes.length) return null;
+        const lines = toolOutcomes.map((t) => `- **${t.name}** — ${t.summary}`);
+        return `I ran my tools on that just now. Here's what came back:\n\n${lines.join('\n')}\n\nWant me to dig deeper into any of these?`;
+      };
+
       const ai = getAI();
       if (ai) {
         // Map messages to Gemini API format (same mapping as server.ts)
@@ -117,6 +229,104 @@ export default async (req: Request): Promise<Response> => {
           };
         });
 
+        /* -------- Model-chosen tool pass (Gemini function calling) --------
+         * When no deterministic route fired but the message smells like tool
+         * work, let the model itself request tools — browse_page, scrape_url,
+         * connector_status — up to 4 rounds. Executed results fold into the
+         * same tool context the streaming answer then uses. Any failure here
+         * is swallowed: the stream below must still answer. */
+        const TOOL_INTENT =
+          /\b(open|read|scrape|check|status|fetch|visit|browse|look up|summar)/i;
+        if (!hasImage && toolOutcomes.length === 0 && TOOL_INTENT.test(userPromptText)) {
+          try {
+            // Plain-string schema types ('OBJECT'/'STRING') are what the
+            // Gemini REST API accepts; the SDK's Type enum is the same
+            // strings. Typed as any[] to keep the literal decoupled from
+            // SDK-internal schema generics.
+            const functionDeclarations: any[] = [
+              {
+                name: 'browse_page',
+                description:
+                  'Open a web page and read its contents (title, description, readable text, links, images). Use when the user asks to open, read, visit, or summarize a page.',
+                parameters: {
+                  type: 'OBJECT',
+                  properties: { url: { type: 'STRING', description: 'The full http(s) URL to open.' } },
+                  required: ['url'],
+                },
+              },
+              {
+                name: 'scrape_url',
+                description:
+                  'Extract structured data from a page — title, price when present, links and images. Use for product pages and data extraction asks.',
+                parameters: {
+                  type: 'OBJECT',
+                  properties: { url: { type: 'STRING', description: 'The full http(s) URL to scrape.' } },
+                  required: ['url'],
+                },
+              },
+              {
+                name: 'connector_status',
+                description:
+                  "Check the live status of one of the owner's connected business systems, or all of them. Services: shopify, printful, square, twilio, stripe, github, supabase, all.",
+                parameters: {
+                  type: 'OBJECT',
+                  properties: { service: { type: 'STRING', description: 'Service name, or "all".' } },
+                  required: ['service'],
+                },
+              },
+            ];
+            let convo: any[] = [...formattedContents];
+            for (let round = 0; round < 4; round++) {
+              const resp = await ai.models.generateContent({
+                model: model || 'gemini-2.5-flash',
+                contents: convo,
+                config: {
+                  systemInstruction: persona,
+                  tools: [{ functionDeclarations }],
+                },
+              });
+              const parts: any[] =
+                (resp as any)?.candidates?.[0]?.content?.parts || [];
+              const calls = parts.filter((p: any) => p?.functionCall);
+              if (!calls.length) break;
+              convo = [...convo, { role: 'model', parts }];
+              const responses: any[] = [];
+              for (const call of calls) {
+                const fc = call.functionCall;
+                const args = fc?.args || {};
+                if (
+                  (fc.name === 'browse_page' || fc.name === 'scrape_url') &&
+                  typeof args.url === 'string'
+                ) {
+                  await runBrowseTool(args.url);
+                } else if (fc.name === 'connector_status') {
+                  const svc = typeof args.service === 'string' ? args.service : 'all';
+                  await runConnectorTool(isConnectorName(svc) ? svc : 'all');
+                }
+                responses.push({
+                  functionResponse: {
+                    name: fc.name,
+                    response: {
+                      result:
+                        toolOutcomes[toolOutcomes.length - 1]?.summary ||
+                        'tool executed',
+                    },
+                  },
+                });
+              }
+              convo = [...convo, { role: 'user', parts: responses }];
+            }
+            if (toolContextBlocks.length) {
+              answerPersona = `${effectivePersona}${buildToolContext()}`;
+            }
+          } catch (toolPassError: any) {
+            console.warn(
+              'Model tool pass failed (continuing without it):',
+              toolPassError?.message || toolPassError
+            );
+          }
+        }
+
         // Web grounding sources collected from the grounded run, keyed by URI.
         const sources = new Map<string, string>();
         let sentAnyText = false;
@@ -131,7 +341,7 @@ export default async (req: Request): Promise<Response> => {
               model: model || 'gemini-2.5-flash',
               contents: formattedContents,
               config: {
-                systemInstruction: effectivePersona,
+                systemInstruction: answerPersona,
                 ...(grounded ? { tools: [{ googleSearch: {} }] } : {}),
               },
             });
@@ -187,6 +397,9 @@ export default async (req: Request): Promise<Response> => {
           if (weatherData) {
             entries.push([OPEN_METEO_URL, `Open-Meteo — weather for ${weatherData.label}`]);
           }
+          for (const t of toolOutcomes) {
+            if (t.sourceUrl) entries.push([t.sourceUrl, t.sourceTitle || t.sourceUrl]);
+          }
           for (const entry of sources.entries()) {
             if (!entries.some(([u]) => u === entry[0])) entries.push(entry);
           }
@@ -204,6 +417,21 @@ export default async (req: Request): Promise<Response> => {
 
       /* ------------- Fallback ladder (Gemini unavailable) ------------- */
       try {
+        // 0. Agent tool results → a real, composed answer from live data.
+        const toolAnswer = composeToolAnswer();
+        if (toolAnswer) {
+          const toolSources = toolOutcomes
+            .filter((t) => t.sourceUrl)
+            .map((t) => `- [${t.sourceTitle || t.sourceUrl}](${t.sourceUrl})`);
+          await streamComposed(
+            toolSources.length
+              ? `${toolAnswer}\n\n**Sources:**\n${toolSources.join('\n')}`
+              : toolAnswer
+          );
+          finish();
+          return;
+        }
+
         // 1. Weather tool data → a real, composed answer with its source.
         if (weatherData) {
           await streamComposed(
@@ -254,6 +482,7 @@ export default async (req: Request): Promise<Response> => {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache, no-transform',
       Connection: 'keep-alive',
+      ...CORS_HEADERS,
     },
   });
 };

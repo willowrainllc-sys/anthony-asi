@@ -11,6 +11,9 @@ import {
   History as HistoryIcon,
   Briefcase,
   Brain,
+  Globe,
+  MonitorSmartphone,
+  Plug,
   Settings,
   X,
   LogOut,
@@ -60,6 +63,9 @@ const NAV: { view: AppView; label: string; icon: React.ReactNode }[] = [
   { view: 'stake', label: 'Stake', icon: <StakeIcon size={15} /> },
   { view: 'api', label: 'API', icon: <Code2 size={15} /> },
   { view: 'history', label: 'History', icon: <HistoryIcon size={15} /> },
+  { view: 'browser', label: 'Browser', icon: <Globe size={15} /> },
+  { view: 'connectors', label: 'Connectors', icon: <Plug size={15} /> },
+  { view: 'computer', label: 'My Computer', icon: <MonitorSmartphone size={15} /> },
 ];
 
 /**

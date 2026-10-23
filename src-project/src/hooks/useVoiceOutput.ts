@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { AppSettings } from '../types';
+import { apiUrl } from '../lib/api';
 
 export function useVoiceOutput(settings: AppSettings) {
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
@@ -53,7 +54,7 @@ export function useVoiceOutput(settings: AppSettings) {
       if (settings.ttsProvider === 'gemini') {
         setIsLoadingAudio(true);
         try {
-          const res = await fetch('/api/tts', {
+          const res = await fetch(apiUrl('/api/tts'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({

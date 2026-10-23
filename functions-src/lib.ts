@@ -23,11 +23,30 @@ export function getAI(): GoogleGenAI | null {
   return aiClient;
 }
 
+export const CORS_HEADERS: Record<string, string> = {
+  // The app is served from two origins: anthony-asi.netlify.app (where these
+  // functions live) and anthonyasi.com (Vercel — static only). The client
+  // points its API calls at the Netlify origin when it is not already there,
+  // so the functions must answer cross-origin. These endpoints are read-only
+  // tools or token-gated; owner-mode actions additionally require the
+  // AGENT_OWNER_TOKEN header server-side, so a wildcard origin does not
+  // widen the real trust boundary.
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Owner-Token',
+  'Access-Control-Max-Age': '86400',
+};
+
 export function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...CORS_HEADERS },
   });
+}
+
+/** Standard preflight answer for the fetch-style function handlers. */
+export function corsPreflightResponse(): Response {
+  return new Response(null, { status: 204, headers: { ...CORS_HEADERS } });
 }
 
 export const DEFAULT_PERSONA = `You are Anthony Asi — a general, helpful personal assistant. Plainspoken, direct, warm, and zero fluff.

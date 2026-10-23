@@ -1,0 +1,73 @@
+# Anthony Asi — Netlify site configuration
+# This file sits at the site root. Static assets are published from the root of
+# this folder; functions live in netlify/functions/ (pre-bundled .mjs files,
+# no build step or dependency install required at deploy time).
+
+[build]
+  publish = "."
+  functions = "netlify/functions"
+
+# --- API routes -> Netlify Functions (declared before the SPA fallback) ---
+
+[[redirects]]
+  from = "/api/health"
+  to = "/.netlify/functions/health"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/chat/stream"
+  to = "/.netlify/functions/chat-stream"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/fetch-url"
+  to = "/.netlify/functions/fetch-url"
+  status = 200
+  force = true
+
+# --- Agent runtime (Oct 23, 2026): browser/scraper, connectors, task queue ---
+
+[[redirects]]
+  from = "/api/browse"
+  to = "/.netlify/functions/browse"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/connectors/:name"
+  to = "/.netlify/functions/connectors?service=:name"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/agent/tasks"
+  to = "/.netlify/functions/agent-tasks"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/weather"
+  to = "/.netlify/functions/weather"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/tts"
+  to = "/.netlify/functions/tts"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/image/generate"
+  to = "/.netlify/functions/image-generate"
+  status = 200
+  force = true
+
+# --- SPA fallback: every other route serves the app shell ---
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

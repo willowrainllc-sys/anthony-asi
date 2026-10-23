@@ -13,6 +13,8 @@ import {
   WorldView,
 } from './components/WorldScreens';
 import { ChatArea } from './components/ChatArea';
+import { BrowserScreen, ConnectorsScreen, ComputerScreen } from './components/AgentScreens';
+import { apiUrl } from './lib/api';
 import { MemoryPage } from './components/MemoryPage';
 import { AuthModal } from './components/AuthModal';
 import { SettingsModal } from './components/Modals/SettingsModal';
@@ -472,7 +474,7 @@ function AppShell() {
         setIsStreaming(true);
         try {
           const imagePrompt = text.replace(/^(create|generate)\s+(an\s+)?image(\s+of)?/i, '').trim();
-          const res = await fetch('/api/image/generate', {
+          const res = await fetch(apiUrl('/api/image/generate'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ prompt: imagePrompt || text }),
@@ -518,7 +520,7 @@ function AppShell() {
         const targetUrl = urlMatch[0].replace(/[)\].,;!?]+$/, '');
         setAssistantContent('Reading link…');
         try {
-          const linkRes = await fetch('/api/fetch-url', {
+          const linkRes = await fetch(apiUrl('/api/fetch-url'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ url: targetUrl }),
@@ -551,7 +553,7 @@ function AppShell() {
       abortControllerRef.current = controller;
 
       try {
-        const response = await fetch('/api/chat/stream', {
+        const response = await fetch(apiUrl('/api/chat/stream'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1095,6 +1097,18 @@ function AppShell() {
           onOpenJob={(id) => goChat(id)}
           onDraftEstimate={handleDraftEstimate}
         />
+      ) : view === 'browser' ? (
+        <BrowserScreen
+          {...topBarProps}
+          onAskAboutPage={(url) => {
+            setView('chat');
+            handleSendMessage(`Open this page and summarize it for me: ${url}`);
+          }}
+        />
+      ) : view === 'connectors' ? (
+        <ConnectorsScreen {...topBarProps} />
+      ) : view === 'computer' ? (
+        <ComputerScreen {...topBarProps} />
       ) : (
         <div className="flex flex-1 min-w-0 h-full">
         <ChatArea
