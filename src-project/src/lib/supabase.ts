@@ -1,5 +1,5 @@
 /**
- * Minimal Supabase client for Anthony Asi — Auth (GoTrue) + PostgREST via
+ * Minimal Supabase client for Anthony ASI — Auth (GoTrue) + PostgREST via
  * plain fetch. No SDK dependency: the app ships a small bundle and only needs
  * email magic-link + Google OAuth sign-in and row CRUD on the aa_* tables.
  *

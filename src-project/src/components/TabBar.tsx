@@ -10,12 +10,12 @@ export type AppTab = 'chat' | 'feed' | 'ideas' | 'goals' | 'library';
  * and colors; the structure mirrors the reference, the expression is
  * ours. Tints key off the ASI kit crew palette.
  */
-const TABS: { id: AppTab; glyph: string; labelKey: DictKey; tint: string; tintActive: string; ink: string }[] = [
-  { id: 'chat', glyph: '💬', labelKey: 'tab.chat', tint: 'rgba(36,86,230,.12)', tintActive: 'rgba(36,86,230,.28)', ink: '#2456E6' },
-  { id: 'feed', glyph: '📰', labelKey: 'tab.feed', tint: 'rgba(255,122,26,.13)', tintActive: 'rgba(255,122,26,.30)', ink: '#E05E00' },
-  { id: 'ideas', glyph: '💡', labelKey: 'tab.ideas', tint: 'rgba(245,176,0,.16)', tintActive: 'rgba(245,176,0,.34)', ink: '#9A6B00' },
-  { id: 'goals', glyph: '🎯', labelKey: 'tab.goals', tint: 'rgba(34,163,85,.13)', tintActive: 'rgba(34,163,85,.30)', ink: '#177A43' },
-  { id: 'library', glyph: '📚', labelKey: 'tab.library', tint: 'rgba(139,61,255,.12)', tintActive: 'rgba(139,61,255,.28)', ink: '#7A2BE0' },
+const TABS: { id: AppTab; img: string; labelKey: DictKey; tint: string; tintActive: string; ink: string }[] = [
+  { id: 'chat', img: '/images/emoji/tab-chat.png', labelKey: 'tab.chat', tint: 'rgba(36,86,230,.12)', tintActive: 'rgba(36,86,230,.28)', ink: '#2456E6' },
+  { id: 'feed', img: '/images/emoji/tab-feed.png', labelKey: 'tab.feed', tint: 'rgba(255,122,26,.13)', tintActive: 'rgba(255,122,26,.30)', ink: '#E05E00' },
+  { id: 'ideas', img: '/images/emoji/tab-ideas.png', labelKey: 'tab.ideas', tint: 'rgba(245,176,0,.16)', tintActive: 'rgba(245,176,0,.34)', ink: '#9A6B00' },
+  { id: 'goals', img: '/images/emoji/tab-goals.png', labelKey: 'tab.goals', tint: 'rgba(34,163,85,.13)', tintActive: 'rgba(34,163,85,.30)', ink: '#177A43' },
+  { id: 'library', img: '/images/emoji/tab-library.png', labelKey: 'tab.library', tint: 'rgba(139,61,255,.12)', tintActive: 'rgba(139,61,255,.28)', ink: '#7A2BE0' },
 ];
 
 /**
@@ -39,7 +39,7 @@ export const TabBar: React.FC<{
       className="glass-chrome shrink-0 z-30 border-t border-white/10 flex items-stretch justify-around px-1.5 pt-1.5"
       style={{ paddingBottom: 'max(8px, env(safe-area-inset-bottom))' }}
     >
-      {TABS.map(({ id, glyph, labelKey, tint, tintActive, ink }) => {
+      {TABS.map(({ id, img, labelKey, tint, tintActive, ink }) => {
         const active = tab === id;
         return (
           <button
@@ -59,7 +59,11 @@ export const TabBar: React.FC<{
                 transform: active ? 'scale(1.06)' : undefined,
               }}
             >
-              {glyph}
+              <img
+                src={img}
+                alt=""
+                className="h-[30px] w-[30px] object-contain drop-shadow-[0_3px_5px_rgba(0,0,0,0.3)]"
+              />
             </span>
             <span
               className="text-[10.5px] leading-none"

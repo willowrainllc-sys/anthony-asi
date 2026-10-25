@@ -3,20 +3,39 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Anthony Asi</title>
+    <title>Anthony ASI</title>
     <meta name="description" content="Personal AI assistant with its own computer: real agent tasks, artifacts, streaming chat, live weather and web answers with sources, voice mode, visible memory, and per-user accounts." />
-    <meta property="og:title" content="Anthony Asi" />
+    <meta property="og:title" content="Anthony ASI" />
     <meta property="og:description" content="Personal AI assistant with real agent tasks and artifacts, streaming chat, live weather and web answers with sources, voice mode, visible memory, and per-user accounts." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://anthonyasi.com/" />
-    <meta property="og:image" content="https://anthony-asi.netlify.app/og-image.jpg" />
+    <meta property="og:image" content="https://anthonyasi.com/og-image.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:type" content="image/jpeg" />
-    <meta name="twitter:image" content="https://anthony-asi.netlify.app/og-image.jpg" />
-    
+    <meta name="twitter:image" content="https://anthonyasi.com/og-image.jpg" />
+
     <meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Anthony ASI" />
+<meta name="twitter:description" content="Personal AI assistant with real agent tasks and artifacts, streaming chat, live weather and web answers with sources, voice mode, visible memory, and per-user accounts." />
+<meta property="og:site_name" content="Anthony ASI" />
     <meta name="theme-color" content="#000000" />
+    <!-- Appearance theme bootstrap: Light (the white system) is the
+         default face; only an explicit stored Dark choice (Settings →
+         Theme) applies data-theme="dark". Applied before first paint
+         so nobody sees the other skin flash. -->
+    <script>
+      (function () {
+        var t = 'light';
+        try { t = localStorage.getItem('aa_theme_v1') === 'dark' ? 'dark' : 'light'; } catch (e) {}
+        document.documentElement.dataset.theme = t;
+        if (t === 'light') {
+          document.documentElement.style.background = '#eef2f8';
+          var m = document.querySelector('meta[name="theme-color"]');
+          if (m) m.setAttribute('content', '#eef2f8');
+        }
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
     <link rel="icon" type="image/png" sizes="512x512" href="/icons/icon-512.png" />
@@ -24,47 +43,23 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){})})}</script>
     <link rel="stylesheet" href="/fonts/fonts.css" />
-    <!-- CRITICAL SHELL STYLES (inlined): first paint is branded obsidian —
-         never a blank white flash — before any bundle loads. -->
+    <!-- CRITICAL SHELL STYLES (inlined): the page behind the bundle is
+         already the white system (black only for a stored Dark choice)
+         so first paint matches the app — there is NO load screen
+         (owner order, white-system build Oct 25 2026: the "M" splash
+         that used to sit before login is removed; the app opens
+         directly on the welcome door). -->
     <style>
-      html,body{background:#000;margin:0;padding:0}
-      #boot-splash{position:fixed;inset:0;z-index:9999;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-family:Inter,system-ui,sans-serif;transition:opacity .35s ease}
-      #boot-splash .m{width:64px;height:64px;border-radius:16px;background:#000;border:1px solid rgba(96,165,250,.5);box-shadow:0 0 22px rgba(37,99,235,.65);display:flex;align-items:center;justify-content:center;font-size:37px;font-weight:900;background:linear-gradient(90deg,#1d4ed8,#60a5fa,#fff);-webkit-background-clip:text;background-clip:text;color:transparent;animation:bootp 1.6s ease-in-out infinite}
-      @keyframes bootp{50%{box-shadow:0 0 36px rgba(59,130,246,.9)}}
-      #boot-splash .t{color:#fff;font-weight:900;letter-spacing:.04em;font-size:18px}
-      #boot-splash .s{color:#93c5fd;font-size:11px;letter-spacing:.18em;text-transform:uppercase}
-      #boot-splash .bar{width:160px;height:4px;border-radius:999px;background:#0c101d;overflow:hidden}
-      #boot-splash .bar i{display:block;height:100%;width:50%;background:linear-gradient(90deg,#1d4ed8,#3b82f6);animation:boots 1.2s ease-in-out infinite}
-      @keyframes boots{0%,100%{transform:translateX(-60%)}50%{transform:translateX(160%)}}
-      #boot-splash .err{display:none;color:#fca5a5;font-size:13px;max-width:300px;text-align:center;line-height:1.5}
-      #boot-splash .err button{margin-top:10px;background:linear-gradient(135deg,#1d4ed8,#2563eb,#3b82f6);color:#fff;border:1px solid rgba(147,197,253,.6);border-radius:999px;padding:10px 22px;font-weight:700;cursor:pointer;min-height:44px}
+      html,body{background:#eef2f8;margin:0;padding:0}
+      html[data-theme="dark"],html[data-theme="dark"] body{background:#000}
     </style>
   </head>
   <body>
-    <!-- LAUNCH BOOT splash: shown while the app initializes; the app shell
-         paints underneath and main.tsx removes this node on mount. If the
-         bundle never arrives, the error state below offers a real Retry —
-         never an infinite spinner. -->
-    <div id="boot-splash" role="status" aria-label="Loading Anthony Asi">
-      <div class="m">M</div>
-      <div class="t">ANTHONY ASI</div>
-      <div class="s">Creative Superintelligence</div>
-      <div class="bar"><i></i></div>
-      <div class="err" id="boot-err">
-        The app could not load. Check your connection and try again.
-        <br /><button onclick="location.reload()">Retry</button>
-      </div>
-    </div>
-    <script>
-      setTimeout(function () {
-        var root = document.getElementById('root');
-        if (!root || !root.hasChildNodes()) {
-          var e = document.getElementById('boot-err');
-          if (e) e.style.display = 'block';
-        }
-      }, 9000);
-    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
-  </body>
+  <link rel="stylesheet" href="/assets/share.css" />
+  <link rel="stylesheet" href="/assets/ads-rail-fix.css" />
+<script src="/assets/share.js" defer></script>
+<script src="/assets/offline-sat.js" defer></script>
+</body>
 </html>

@@ -24,6 +24,32 @@ When a question needs live information (weather, news, prices, current events), 
 When asked who you are, introduce yourself as Anthony Asi, the user's personal assistant.
 Format your responses with clean typography, clear lists, concise code blocks when applicable, and sharp actionable insights.`;
 
+/* AntCoin canonical answer — MIRROR of functions-src/lib.ts
+ * (ANTCOIN_CANONICAL_ANSWER / matchAntCoinQuestion). Keep the text in
+ * sync with lib.ts; it is served deterministically BEFORE the model in
+ * /api/chat/stream so live Gemini traffic cannot free-generate a
+ * contradicting description of AntCoin / AntCoin Credits. */
+const ANTCOIN_CANONICAL_ANSWER = `### AntCoin \u2014 the coin, the story coin, and AntCoin Credits
+
+Three things share the name, and they should never be blurred:
+
+- **AntCoin (the coin)**: AntCoin is this ecosystem's own token on BNB Chain, and it exists as two contracts, both ours:
+  - The original AntCoin \u2014 20,000,000 supply \u2014 contract 0xf8da146144a1c207479320c410132b2772fcffc3
+  - The live-pool AntCoin \u2014 the one with the active PancakeSwap pool \u2014 contract 0x00cf89ae8ce6283583fa6d25f548b57b0b334444
+  The Venice-style wiring that links the coin to our apps and tools is being built now. This app does not sell it, and nothing here is a promise of value, conversion, cash-out, or returns.
+- **AntCoin in the story**: the currency of the ant colony inside the ANTHONY AI story world \u2014 in-world lore the colony uses to track work, trade favors, and keep score as the tales unfold. That AntCoin is fiction, on purpose.
+- **AntCoin Credits (the in-app system)**: a closed-loop credit system for the Willow Rain apps and stores. Credits are earned and spent in-house \u2014 rewarded activity in flik, completing the Anthony Asi training course, and more. The ledger behind the credits is built and in testing; credits are **not live in the apps yet** and no balances exist until the in-app launch. Credits are not the coin: they are never promised to convert into the token or into cash, and they cannot be cashed out.`;
+
+function matchAntCoinQuestion(text: string): boolean {
+  const q = (text || '').toLowerCase();
+  return (
+    q.includes('antcoin') ||
+    q.includes('$ant') ||
+    q.includes('ant coin') ||
+    /\bant[-\s]coin\b/.test(q)
+  );
+}
+
 // Intelligent builder backup engine for Anthony Asi when external upstream quota is throttled
 function generateAnthonyAsiResponse(userPrompt: string, hasImage: boolean): string {
   const q = (userPrompt || '').toLowerCase();
@@ -230,7 +256,7 @@ Here is the operational battle plan. Direct, sequential, and focused on tangible
 
 #### Stage 3: Ecosystem Integrations (Days 13–18)
 - Scaffold ANTHONY AI Episodes streaming player.
-- Deploy AntCoin ($ANT) colony story-lore telemetry.
+- Deploy AntCoin colony story-lore telemetry.
 - Connect Willow Rain Company enterprise portal.
 
 #### Stage 4: Production Hardening (Days 19–24)
@@ -255,13 +281,8 @@ Here is the unvarnished technical comparison for builder environments:
 Default to **Gemini 2.5 Flash** for the primary chat and image loop. Route edge-case mathematical proofs and complex compiler AST passes to **Gemini 2.5 Pro** on demand.`;
   }
 
-  if (q.includes('antcoin') || q.includes('$ant') || q.includes('token')) {
-    return `### AntCoin ($ANT) — Inside the Story
-
-**AntCoin** is the currency of the ant colony inside the ANTHONY AI story world — in-world lore the colony uses to track work, trade favors, and keep score as the story unfolds.
-
-- **What it is**: Story lore for the ANTHONY AI series and the Anthony Asi ecosystem.
-- **Real-world version**: None — AntCoin is not a financial product. There is nothing here to buy, stake, or trade, no yield, and no contract address.`;
+  if (matchAntCoinQuestion(q) || q.includes('token')) {
+    return ANTCOIN_CANONICAL_ANSWER;
   }
 
   if (q.includes('willow rain') || q.includes('company')) {
@@ -394,6 +415,44 @@ async function startServer() {
     });
   });
 
+  // DEV-ONLY adapters (GrokBot rebuild QA): the production build serves
+  // /api/agent/tasks and /api/connectors/:name from Netlify Functions
+  // (functions-src/). The dev server shims the SAME handlers through a
+  // Fetch Request so local QA exercises the real function code — task
+  // gating, connector status, store naming — not a mock. This file is
+  // never part of the deploy tree.
+  const shimFunction = (load: () => Promise<{ default: (r: Request) => Promise<Response> }>) =>
+    async (req: express.Request, res: express.Response) => {
+      try {
+        const mod = await load();
+        const url = `http://localhost:${PORT}${req.originalUrl}`;
+        const hasBody = !['GET', 'HEAD'].includes(req.method);
+        const fetchReq = new Request(url, {
+          method: req.method,
+          headers: req.headers as Record<string, string>,
+          body: hasBody ? JSON.stringify(req.body ?? {}) : undefined,
+        });
+        const out = await mod.default(fetchReq);
+        res.status(out.status);
+        out.headers.forEach((v, k) => res.setHeader(k, v));
+        res.send(await out.text());
+      } catch (err: any) {
+        res.status(500).json({ error: 'dev-shim failed', message: err?.message || String(err) });
+      }
+    };
+  app.all(
+    '/api/agent/tasks',
+    shimFunction(() => import('../functions-src/agent-tasks'))
+  );
+  app.all(
+    '/api/connectors/:name',
+    shimFunction(() => import('../functions-src/connectors'))
+  );
+  app.all(
+    '/api/browse',
+    shimFunction(() => import('../functions-src/browse'))
+  );
+
   // Streaming chat endpoint using Server-Sent Events (SSE)
   app.post('/api/chat/stream', async (req, res) => {
     res.setHeader('Content-Type', 'text/event-stream');
@@ -412,6 +471,21 @@ async function startServer() {
     const hasImage = Boolean(lastUserMessage?.image?.data);
 
     let streamSuccess = false;
+
+    // Canonical-answer route: AntCoin (mirror of functions-src/chat-stream.ts).
+    // Served deterministically BEFORE the model so a live Gemini key can
+    // never free-generate a contradicting AntCoin description.
+    if (!hasImage && matchAntCoinQuestion(userPromptText)) {
+      const words = ANTCOIN_CANONICAL_ANSWER.split(' ');
+      for (let i = 0; i < words.length; i += 3) {
+        const slice = words.slice(i, i + 3).join(' ') + ' ';
+        res.write(`data: ${JSON.stringify({ text: slice })}\n\n`);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      res.write('data: [DONE]\n\n');
+      res.end();
+      return;
+    }
 
     if (process.env.GEMINI_API_KEY) {
       try {

@@ -40,8 +40,7 @@ export const VoiceMode: React.FC<VoiceModeProps> = ({
   return (
     <div
       data-testid="voice-mode"
-      className="fixed inset-0 z-[70] flex flex-col items-center px-6 pt-5 pb-8 overflow-hidden"
-      style={{ background: 'linear-gradient(178deg, #0C0F15 0%, #030306 55%, #030306 100%)' }}
+      className="voice-screen fixed inset-0 z-[70] flex flex-col items-center px-6 pt-5 pb-8 overflow-hidden"
     >
       <header className="w-full flex items-center justify-between font-bold text-[#F8FAFC]">
         <button

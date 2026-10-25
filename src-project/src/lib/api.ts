@@ -11,7 +11,35 @@
  * On the Netlify origin itself nothing changes — calls stay relative.
  */
 
+import { getAccessToken } from './supabase';
+
 export const API_ORIGIN = 'https://anthony-asi.netlify.app';
+
+/* --------------------- Tier usage (server-resolved) ---------------------
+ * The server resolves the caller's tier from the Supabase session token
+ * (or the owner lane) — the client NEVER claims a tier. These helpers
+ * only (a) attach the session token so signed-in users are counted
+ * against their own account instead of the shared guest bucket, and
+ * (b) carry the usage shape the metered endpoints return. */
+
+export interface ServerUsage {
+  tier: string;
+  kind: string;
+  used: number;
+  limit: number | null; // null = unlimited (owner)
+  resetsAt: string;
+  store?: string;
+}
+
+/** Authorization header for metered endpoints; {} when signed out. */
+export async function authHeaders(): Promise<Record<string, string>> {
+  try {
+    const token = await getAccessToken();
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    return {};
+  }
+}
 
 export function apiUrl(path: string): string {
   if (typeof window === 'undefined') return path;
@@ -74,6 +102,28 @@ export async function fetchConnector(service: string): Promise<ConnectorStatus> 
     throw new Error(data?.error || `Connector check failed (HTTP ${res.status})`);
   }
   return data as ConnectorStatus;
+}
+
+/** All connector statuses at once (the function's `all` route answers
+ *  { connectors: [...] }, an array — not the single-status shape). */
+export async function fetchAllConnectors(): Promise<ConnectorStatus[]> {
+  const res = await fetch(apiUrl('/api/connectors/all'));
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.error || `Connector check failed (HTTP ${res.status})`);
+  }
+  return (data.connectors || []) as ConnectorStatus[];
+}
+
+/** One-line plain rendering of a connector's summary record. */
+export function connectorSummaryLine(st: ConnectorStatus): string {
+  if (st.error) return st.error;
+  if (st.summary && Object.keys(st.summary).length) {
+    return Object.entries(st.summary)
+      .map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`)
+      .join(' · ');
+  }
+  return st.connected ? 'Connected.' : 'Not connected.';
 }
 
 /* ---------------------------- /api/agent/tasks --------------------------- */

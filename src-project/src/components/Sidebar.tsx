@@ -51,6 +51,8 @@ import type { AppTab } from './TabBar';
 
 export type AppView =
   | 'chat'
+  | 'profile'
+  | 'settings'
   | 'memory'
   | 'reviews'
   | 'ants'
@@ -95,6 +97,10 @@ interface SidebarProps {
   onOpenModelSettings?: () => void;
   onOpenPro?: () => void;
   modelLabel?: string;
+  /** Agent Profile Hub (parity addendum, Oct 25 2026). */
+  onOpenProfile?: () => void;
+  agentName?: string;
+  agentAvatar?: string;
 }
 
 /* GrokBot rebuild (Oct 24 2026): the drawer's primary rail is five
@@ -151,6 +157,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenModelSettings,
   onOpenPro,
   modelLabel,
+  onOpenProfile,
+  agentName,
+  agentAvatar,
 }) => {
   const { t, lang, setLang } = useLang();
   const [query, setQuery] = useState('');
@@ -248,11 +257,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </p>
           {(
             [
-              { id: 'chat', label: t('tab.chat'), icon: <span className="text-[17px] leading-none" aria-hidden="true">💬</span> },
-              { id: 'feed', label: t('tab.feed'), icon: <span className="text-[17px] leading-none" aria-hidden="true">📰</span> },
-              { id: 'ideas', label: t('tab.ideas'), icon: <span className="text-[17px] leading-none" aria-hidden="true">💡</span> },
-              { id: 'goals', label: t('tab.goals'), icon: <span className="text-[17px] leading-none" aria-hidden="true">🎯</span> },
-              { id: 'library', label: t('tab.library'), icon: <span className="text-[17px] leading-none" aria-hidden="true">📚</span> },
+              { id: 'chat', label: t('tab.chat'), icon: <img src="/images/emoji/tab-chat.png" alt="" className="h-[23px] w-[23px] object-contain drop-shadow" /> },
+              { id: 'feed', label: t('tab.feed'), icon: <img src="/images/emoji/tab-feed.png" alt="" className="h-[23px] w-[23px] object-contain drop-shadow" /> },
+              { id: 'ideas', label: t('tab.ideas'), icon: <img src="/images/emoji/tab-ideas.png" alt="" className="h-[23px] w-[23px] object-contain drop-shadow" /> },
+              { id: 'goals', label: t('tab.goals'), icon: <img src="/images/emoji/tab-goals.png" alt="" className="h-[23px] w-[23px] object-contain drop-shadow" /> },
+              { id: 'library', label: t('tab.library'), icon: <img src="/images/emoji/tab-library.png" alt="" className="h-[23px] w-[23px] object-contain drop-shadow" /> },
             ] as { id: AppTab; label: string; icon: React.ReactNode }[]
           ).map((item) => {
             const active = tab === item.id;
@@ -288,6 +297,32 @@ export const Sidebar: React.FC<SidebarProps> = ({
             );
           })}
         </nav>
+
+        {/* AGENT PROFILE — the hub (identity, activity log, browser
+            tasks, approvals history, share cards) */}
+        {onOpenProfile && (
+          <div className="px-4 mt-3 shrink-0">
+            <button
+              type="button"
+              data-testid="drawer-profile"
+              onClick={() => {
+                onOpenProfile();
+                onCloseMobile();
+              }}
+              className="w-full flex items-center gap-[11px] px-2 py-[7px] rounded-xl text-[14.5px] text-slate-300 hover:bg-white/5 hover:text-white border border-white/10 transition-colors cursor-pointer text-left min-h-[52px]"
+            >
+              <img
+                src={agentAvatar ?? '/images/heads/head-chief.webp'}
+                alt=""
+                className="h-[36px] w-[36px] flex-none rounded-full object-cover border border-white/15"
+              />
+              <span className="min-w-0">
+                <span className="block truncate font-bold text-white">{agentName ?? 'Anthony ASI'}</span>
+                <span className="block text-[11.5px] text-slate-500">{t('profile.open')}</span>
+              </span>
+            </button>
+          </div>
+        )}
 
         <nav className="px-4 mt-4 space-y-0.5 shrink-0" aria-label="Channels">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 px-2 mb-1.5">

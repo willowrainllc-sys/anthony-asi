@@ -5,9 +5,11 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  CircleHelp,
   Clock,
   ExternalLink,
   Globe,
+  House,
   Image as ImageIcon,
   KeyRound,
   Link2,
@@ -23,6 +25,14 @@ import {
   XCircle,
 } from 'lucide-react';
 import { TopBar } from './TopBar';
+import AresVisual, { type AresState } from './AresVisual';
+import TakeoverFrame, {
+  type TakeoverDriver,
+  type TakeoverZoom,
+} from './TakeoverFrame';
+import { botForHost } from '../lib/bots';
+import { reflowParagraphs } from '../lib/reflow';
+import ComputerGuide from './ComputerGuide';
 import {
   AgentTask,
   BrowseData,
@@ -96,10 +106,16 @@ const normalizeUrl = (raw: string): string => {
   return `https://duckduckgo.com/html/?q=${encodeURIComponent(t)}`;
 };
 
-export const BrowserScreen: React.FC<ShellProps & { onAskAboutPage: (url: string) => void }> = ({
-  onAskAboutPage,
-  ...bar
-}) => {
+export const BrowserScreen: React.FC<
+  ShellProps & {
+    onAskAboutPage: (url: string) => void;
+    // Chat-driven navigation (round-2): App sets this when the
+    // assistant opens a page/search from chat; the screen loads it.
+    openRequest?: { url?: string; nonce: number } | null;
+    // Takeover hand-back: the frame's "I'm done" returns to chat.
+    onHandBack: () => void;
+  }
+> = ({ onAskAboutPage, openRequest, onHandBack, ...bar }) => {
   const [input, setInput] = useState('');
   const [history, setHistory] = useState<string[]>([]);
   const [hIndex, setHIndex] = useState(-1);
@@ -107,18 +123,29 @@ export const BrowserScreen: React.FC<ShellProps & { onAskAboutPage: (url: string
   const [mode, setMode] = useState<'frame' | 'reader'>('reader');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lastAttempt, setLastAttempt] = useState<string | null>(null);
   const [showAllText, setShowAllText] = useState(false);
+  // Takeover frame state: who is driving this session (the bot when
+  // chat opened the page; you the moment you navigate yourself) and
+  // the viewport zoom (fit-to-width vs deliberate zoom + pan).
+  const [driver, setDriver] = useState<TakeoverDriver>('you');
+  const [zoom, setZoom] = useState<TakeoverZoom>('fit');
   const seq = useRef(0);
 
   const load = useCallback(async (url: string, push: boolean) => {
     const my = ++seq.current;
     setLoading(true);
     setError(null);
+    setLastAttempt(url);
     setShowAllText(false);
+    setZoom('fit');
     try {
       const d = await fetchBrowse(url);
       if (seq.current !== my) return;
       setData(d);
+      // PROOF F13: the address bar always shows the page you're
+      // actually on — including after redirects land elsewhere.
+      setInput(d.url);
       setMode(d.framing === 'allowed' ? 'frame' : 'reader');
       if (push) {
         setHistory((h) => {
@@ -139,31 +166,101 @@ export const BrowserScreen: React.FC<ShellProps & { onAskAboutPage: (url: string
 
   const go = (raw: string) => {
     const url = normalizeUrl(raw);
-    if (url) load(url, true);
+    if (url) {
+      setDriver('you');
+      load(url, true);
+    }
   };
+
+  // Chat asked us to open something: load the requested page (a bare
+  // open just lands on this screen's start state). Keyed on the nonce
+  // so asking for the same page twice reloads it; `load` is
+  // intentionally not a dep — its seq guard already arbitrates
+  // overlapping loads.
+  useEffect(() => {
+    if (!openRequest) return;
+    if (openRequest.url) {
+      // The assistant opened this session — the bot is driving until
+      // the user takes the wheel (amendment: the frame says so).
+      setDriver('bot');
+      setInput(openRequest.url);
+      load(openRequest.url, true);
+    } else {
+      // A bare re-tap of the Browser nav while already here (PROOF
+      // F12): App sends a url-less request — land on the start page.
+      goHome();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openRequest]);
 
   const step = (delta: number) => {
     const next = hIndex + delta;
     if (next < 0 || next >= history.length) return;
+    setDriver('you');
     setHIndex(next);
+    // PROOF F13: sync the address bar with the history step BEFORE the
+    // load resolves (load() re-syncs to the final URL on success).
+    setInput(history[next]);
     load(history[next], false);
   };
 
+  // PROOF F12: back to the start shortcuts without a full reload —
+  // tapping "Browser" again (or this Home button) resets the screen.
+  const goHome = useCallback(() => {
+    seq.current += 1;
+    setData(null);
+    setHistory([]);
+    setHIndex(-1);
+    setInput('');
+    setError(null);
+    setLastAttempt(null);
+    setLoading(false);
+    setMode('reader');
+    setShowAllText(false);
+    setDriver('you');
+  }, []);
+
   const hero = data?.og?.['og:image'] || data?.images?.[0];
   const visibleText = data ? (showAllText ? data.text : data.text.slice(0, 6000)) : '';
+  // Takeover frame labels, from the page actually on screen.
+  const pageHost = (() => {
+    try {
+      return data ? new URL(data.url).hostname.replace(/^www\./, '') : '';
+    } catch {
+      return '';
+    }
+  })();
+  const pageKind: 'page' | 'signin' =
+    data && /log[-_]?in|sign[-_]?in|auth|oauth|sso/i.test(data.url) ? 'signin' : 'page';
 
   return (
     <Shell testid="browser-screen" wide {...bar}>
-      <ScreenBadge>
-        <Globe size={12} /> Agent runtime · Browser
-      </ScreenBadge>
-      <ScreenTitle
-        title="Browser"
-        blurb="Your app's own browser. Pages open live when the site allows it; when a site blocks framing, the Reader shows the page's real content — and every link in it navigates."
-      />
+      {/* Content-first header (Amendment 3): one line — the surface
+          is the Obsidian Browser, unlocked build. The page itself
+          starts in the first viewport; no title block, no explainer. */}
+      <div className="flex items-center gap-2 flex-wrap">
+        <Globe size={16} className="text-[#93C5FD] shrink-0" />
+        <h1 className="text-white text-[17px] font-extrabold leading-none">Obsidian Browser</h1>
+        <span className="inline-flex items-center gap-1 rounded-full bg-[#2563EB] px-2 py-[3px] text-[9.5px] font-extrabold uppercase tracking-wider text-white">
+          🔓 Unlocked
+        </span>
+        <span className="text-[12px] text-[#94A3B8]">Your window on the web — pages open right here.</span>
+      </div>
 
-      {/* URL bar */}
-      <div className="matte-card rounded-[20px] p-3 mt-5 flex items-center gap-2 flex-wrap">
+      {/* URL bar — one slim control row */}
+      <div className="mt-3 flex items-center gap-1.5 flex-wrap">
+        <button
+          type="button"
+          aria-label="Browser start page"
+          title="Back to the start page"
+          data-testid="browser-home"
+          disabled={!data && !error && history.length === 0}
+          onClick={goHome}
+          className="w-9 h-9 grid place-items-center rounded-full text-white disabled:opacity-30"
+          style={{ background: 'rgba(59,130,246,.18)' }}
+        >
+          <House size={16} />
+        </button>
         <button
           type="button"
           aria-label="Back"
@@ -188,7 +285,10 @@ export const BrowserScreen: React.FC<ShellProps & { onAskAboutPage: (url: string
           type="button"
           aria-label="Reload"
           disabled={!data || loading}
-          onClick={() => data && load(data.url, false)}
+          onClick={() => {
+            setDriver('you');
+            if (data) load(data.url, false);
+          }}
           className="w-9 h-9 grid place-items-center rounded-full text-white disabled:opacity-30"
           style={{ background: 'rgba(59,130,246,.18)' }}
         >
@@ -263,16 +363,33 @@ export const BrowserScreen: React.FC<ShellProps & { onAskAboutPage: (url: string
           role="alert"
         >
           <XCircle size={16} className="flex-none mt-0.5" />
-          <span>{error}</span>
+          <span>
+            {error}
+            {lastAttempt && (
+              <>
+                {' '}
+                <a
+                  href={lastAttempt}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline underline-offset-2 font-semibold text-[#FECACA]"
+                  data-testid="browser-open-direct"
+                >
+                  Open the site directly in a new tab
+                </a>
+                {' '}— some sites refuse to be read by an in-app browser at all.
+              </>
+            )}
+          </span>
         </div>
       )}
 
       {!data && !error && !loading && (
-        <div className="matte-card rounded-[20px] p-5 mt-4">
-          <h3 className="text-white font-bold text-[15px]">Start somewhere</h3>
-          <div className="flex flex-wrap gap-2 mt-3">
+        <div className="matte-card rounded-[20px] px-4 py-3.5 mt-3">
+          <h3 className="text-white font-bold text-[14px]">Start somewhere</h3>
+          <div className="flex flex-wrap gap-2 mt-2.5">
             {[
-              ['Crazy Town store', 'https://k0aqve-yt.myshopify.com'],
+              ['Crazy Town store', 'https://crazytownclothing.com'],
               ['Obsidian City', 'https://obsidian.city'],
               ['Example page', 'https://example.com'],
             ].map(([label, url]) => (
@@ -280,6 +397,7 @@ export const BrowserScreen: React.FC<ShellProps & { onAskAboutPage: (url: string
                 key={url}
                 type="button"
                 onClick={() => {
+                  setDriver('you');
                   setInput(url);
                   load(url, true);
                 }}
@@ -290,9 +408,8 @@ export const BrowserScreen: React.FC<ShellProps & { onAskAboutPage: (url: string
               </button>
             ))}
           </div>
-          <p className="text-[#94A3B8] text-[13px] leading-relaxed mt-4">
-            Framing-blocked sites (most big platforms) open in the Reader automatically — same
-            content, extracted server-side, with the page's links ready to follow.
+          <p className="text-[#94A3B8] text-[12px] leading-relaxed mt-3">
+            Framing-blocked sites open in the Reader — same content, links ready to follow.
           </p>
         </div>
       )}
@@ -303,28 +420,44 @@ export const BrowserScreen: React.FC<ShellProps & { onAskAboutPage: (url: string
         </div>
       )}
 
-      {data && mode === 'frame' && (
-        <div className="rounded-[20px] overflow-hidden mt-4 border border-white/10">
-          <iframe
-            key={data.url}
-            src={data.url}
-            title={data.title || data.url}
-            sandbox="allow-scripts allow-popups allow-forms"
-            referrerPolicy="no-referrer"
-            className="w-full block bg-white"
-            style={{ height: '62vh' }}
-          />
-          <div className="px-3 py-2 text-[12px] text-[#94A3B8] flex items-center gap-1.5" style={{ background: 'rgba(255,255,255,.04)' }}>
-            <ExternalLink size={12} /> {data.url}
-          </div>
-        </div>
-      )}
-
-      {data && mode === 'reader' && (
-        <article className="matte-card rounded-[20px] p-5 mt-4" data-testid="reader-view">
+      {data && (
+        <TakeoverFrame
+          driver={driver}
+          host={pageHost}
+          kind={pageKind}
+          guest={(() => {
+            const b = botForHost(pageHost);
+            return b ? { name: b.name, logo: b.logo, logoTileBg: b.logoTileBg } : undefined;
+          })()}
+          aresState={loading ? 'thinking' : driver === 'bot' ? 'working' : 'done'}
+          zoomable={mode === 'frame'}
+          zoom={zoom}
+          onToggleZoom={() => setZoom((z) => (z === 'fit' ? 'zoom' : 'fit'))}
+          onDone={onHandBack}
+        >
+          {mode === 'frame' ? (
+            <>
+              {/* key carries the zoom: expanding REMOUNTS the frame
+                  so the page re-renders at the new width instead of
+                  stretching its narrow layout (Amendment 3 addendum). */}
+              <iframe
+                key={`${data.url}-${zoom}`}
+                src={data.url}
+                title={data.title || data.url}
+                sandbox="allow-scripts allow-popups allow-forms"
+                referrerPolicy="no-referrer"
+                className="w-full block bg-white"
+                style={{ height: '62vh' }}
+              />
+              <div className="px-3 py-2 text-[12px] text-[#94A3B8] flex items-center gap-1.5" style={{ background: 'rgba(255,255,255,.06)' }}>
+                <ExternalLink size={12} /> {data.url}
+              </div>
+            </>
+          ) : (
+            <article className="matte-card rounded-[20px] p-4 mt-2" data-testid="reader-view">
           {data.framing === 'blocked' && (
-            <p className="text-[12px] font-bold tracking-wide uppercase text-[#FCD34D] flex items-center gap-1.5">
-              <ShieldCheck size={13} /> This site blocks framing — you're reading the extracted page
+            <p className="text-[11px] font-semibold text-[#FCD34D]/90 flex items-center gap-1.5">
+              <ShieldCheck size={12} /> This site blocks framing — you're reading the extracted page
             </p>
           )}
           {hero && (
@@ -357,8 +490,16 @@ export const BrowserScreen: React.FC<ShellProps & { onAskAboutPage: (url: string
               {data.links.length} links · {data.images.length} images
             </span>
           </div>
-          <div className="text-[#E2E8F0] text-[14px] leading-[1.75] whitespace-pre-wrap mt-4">
-            {visibleText}
+          {/* Paragraph-REFLOWED text (Amendment 3 addendum): the
+              extraction's hard line breaks are joined back into
+              flowing paragraphs, so the words re-wrap at whatever
+              width this surface actually is — expand re-renders. */}
+          <div className="mt-4 space-y-3">
+            {reflowParagraphs(visibleText).map((p, i) => (
+              <p key={i} className="text-[#E2E8F0] text-[14px] leading-[1.75]">
+                {p}
+              </p>
+            ))}
           </div>
           {data.text.length > 6000 && (
             <button
@@ -381,6 +522,7 @@ export const BrowserScreen: React.FC<ShellProps & { onAskAboutPage: (url: string
                     <button
                       type="button"
                       onClick={() => {
+                        setDriver('you');
                         setInput(l.href);
                         load(l.href, true);
                       }}
@@ -413,7 +555,9 @@ export const BrowserScreen: React.FC<ShellProps & { onAskAboutPage: (url: string
               </div>
             </div>
           )}
-        </article>
+            </article>
+          )}
+        </TakeoverFrame>
       )}
     </Shell>
   );
@@ -430,6 +574,17 @@ const SERVICES: { id: string; label: string; blurb: string }[] = [
   { id: 'github', label: 'GitHub', blurb: 'App source repos and deploys.' },
   { id: 'supabase', label: 'Supabase', blurb: 'App database + auth backend.' },
 ];
+
+/**
+ * PROOF F22: connector summary keys arrive as camelCase field names
+ * (storeId, publicRepos) and the uppercase label CSS ran them together
+ * ("STOREID", "PUBLICREPOS"). Space them into words first.
+ */
+export const formatSummaryKey = (k: string): string =>
+  k
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+    .trim();
 
 const StatusPill: React.FC<{ s: ConnectorStatus | 'loading' }> = ({ s }) => {
   if (s === 'loading')
@@ -496,10 +651,26 @@ export const ConnectorsScreen: React.FC<ShellProps> = (bar) => {
           const st = statuses[id];
           return (
             <div key={id} className="matte-card rounded-[20px] p-4" data-testid={`connector-${id}`}>
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h3 className="text-white font-bold text-[16px]">{label}</h3>
-                  <p className="text-[#94A3B8] text-[13px] mt-0.5">{blurb}</p>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex min-w-[190px] flex-1 items-start gap-3">
+                  {/* Connector-card amendment: a rendered ARES mini whose
+                      eyes carry this card's real status — thinking while
+                      the check runs, settled when connected, locked-on
+                      when it needs the owner. No fake activity. */}
+                  <AresVisual
+                    variant="mini"
+                    state={
+                      !st || st === 'loading'
+                        ? 'thinking'
+                        : st.connected
+                          ? 'done'
+                          : 'attention'
+                    }
+                  />
+                  <div>
+                    <h3 className="text-white font-bold text-[16px]">{label}</h3>
+                    <p className="text-[#94A3B8] text-[13px] mt-0.5">{blurb}</p>
+                  </div>
                 </div>
                 <div className="flex items-center gap-2 flex-none">
                   <StatusPill s={st ?? 'loading'} />
@@ -522,7 +693,7 @@ export const ConnectorsScreen: React.FC<ShellProps> = (bar) => {
                       className="rounded-[12px] px-3 py-2"
                       style={{ background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.07)' }}
                     >
-                      <dt className="text-[10.5px] font-bold tracking-[0.08em] uppercase text-[#64748B]">{k}</dt>
+                      <dt className="text-[10.5px] font-bold tracking-[0.08em] uppercase text-[#64748B]">{formatSummaryKey(k)}</dt>
                       <dd className="text-[13.5px] font-semibold text-white truncate" title={String(v)}>
                         {String(v)}
                       </dd>
@@ -628,6 +799,8 @@ export const ComputerScreen: React.FC<ShellProps> = (bar) => {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [browseUrl, setBrowseUrl] = useState('');
+  const [browseError, setBrowseError] = useState<string | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [platform, setPlatform] = useState('facebook');
   const [postPlatform, setPostPlatform] = useState('facebook');
   const [postText, setPostText] = useState('');
@@ -676,6 +849,64 @@ export const ComputerScreen: React.FC<ShellProps> = (bar) => {
           ' — session memory for now; the durable queue table (aa_agent_tasks) ships as a migration the owner applies once.'}
       </p>
 
+      {/* Connector-card amendment (Oct 24 2026): the computer's face —
+          a rendered ARES Ant head (owner-approved concept direction)
+          whose eye carries the engine's REAL state, with the live
+          status pill overlapping the frame corner. The states are the
+          screen's own: checking (first load in flight), working (a run
+          is executing), online (engine answering), unreachable (load
+          error). Nothing here is decorative activity. */}
+      {(() => {
+        const aresState: AresState = busy
+          ? 'working'
+          : loadError
+            ? 'attention'
+            : store
+              ? 'done'
+              : 'thinking';
+        const pill = busy
+          ? { label: 'WORKING', bg: '#2563EB', glow: 'rgba(37,99,235,0.55)' }
+          : loadError
+            ? { label: 'UNREACHABLE', bg: '#DC2626', glow: 'rgba(220,38,38,0.5)' }
+            : store
+              ? { label: 'ONLINE', bg: '#059669', glow: 'rgba(16,185,129,0.55)' }
+              : { label: 'CHECKING', bg: '#B45309', glow: 'rgba(245,158,11,0.5)' };
+        const line = busy
+          ? 'Working on it right now — results land in the queue below as they finish.'
+          : loadError
+            ? 'The task engine did not answer. Queue controls stay live and will go through when it is back.'
+            : store
+              ? `${tasks.length} task${tasks.length === 1 ? '' : 's'} on record this session. Queue work below and watch it happen here.`
+              : 'Waking the task engine…';
+        return (
+          <div className="mt-5" data-testid="ares-hero">
+            <div className="relative">
+              <AresVisual state={aresState} />
+              <button
+                type="button"
+                onClick={() => setGuideOpen(true)}
+                data-testid="computer-help"
+                aria-label="Using the computer — help"
+                className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full text-white transition active:scale-95"
+                style={{ background: 'rgba(0,0,0,0.5)', border: '1px solid rgba(255,255,255,0.25)' }}
+              >
+                <CircleHelp size={18} />
+              </button>
+              <span
+                className="absolute -bottom-3 right-4 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-extrabold tracking-wide text-white"
+                style={{ background: pill.bg, boxShadow: `0 8px 26px ${pill.glow}` }}
+                data-testid="ares-status-pill"
+              >
+                <span className="h-[7px] w-[7px] rounded-full bg-white" />
+                {pill.label}
+              </span>
+            </div>
+            <p className="mt-4 text-[13px] leading-relaxed text-[#94A3B8]">{line}</p>
+          </div>
+        );
+      })()}
+      <ComputerGuide open={guideOpen} onClose={() => setGuideOpen(false)} />
+
       {/* Queue work */}
       <div className="matte-card rounded-[20px] p-4 mt-4 grid gap-4">
         <form
@@ -683,13 +914,24 @@ export const ComputerScreen: React.FC<ShellProps> = (bar) => {
           onSubmit={(e) => {
             e.preventDefault();
             const url = normalizeUrl(browseUrl);
-            if (!url) return;
+            // Click-to-proceed law: an unparseable address says so in
+            // place, with the fix — it never silently dies.
+            if (!url) {
+              setBrowseError(
+                'That doesn’t look like a web address yet — paste a full URL, like https://example.com.'
+              );
+              return;
+            }
+            setBrowseError(null);
             run('browse', () => createAgentTask('browse', { url }));
           }}
         >
           <input
             value={browseUrl}
-            onChange={(e) => setBrowseUrl(e.target.value)}
+            onChange={(e) => {
+              setBrowseUrl(e.target.value);
+              if (browseError) setBrowseError(null);
+            }}
             placeholder="URL for the computer to open & read…"
             className="flex-1 min-w-[200px] rounded-full px-4 py-2.5 text-[14px] text-white placeholder:text-[#64748B] outline-none"
             style={{ background: 'rgba(255,255,255,.06)', border: '1px solid rgba(255,255,255,.12)' }}
@@ -702,6 +944,23 @@ export const ComputerScreen: React.FC<ShellProps> = (bar) => {
           >
             {busy === 'browse' ? 'Working…' : 'Browse task'}
           </button>
+          {browseError ? (
+            <p className="w-full text-[12.5px] font-semibold text-[#FCA5A5]" role="alert" data-testid="browse-error">
+              {browseError}
+            </p>
+          ) : browseUrl.trim() &&
+            !/^https?:\/\//i.test(browseUrl.trim()) &&
+            !/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(browseUrl.trim()) ? (
+            <p className="w-full text-[12px] text-[#93C5FD]" data-testid="browse-search-hint">
+              That’s text, not a URL — Browse task will run it as a web search.
+            </p>
+          ) : (
+            !browseUrl.trim() && (
+              <p className="w-full text-[12px] text-[#64748B]">
+                Paste a URL — the Browse task button wakes up.
+              </p>
+            )
+          )}
         </form>
         <div className="flex gap-2 flex-wrap">
           <button

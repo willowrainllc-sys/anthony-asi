@@ -40,6 +40,8 @@ import {
   saveAnt,
   saveApproval,
   setAntsScope,
+  templateById,
+  ANT_TEMPLATES,
   type AntDef,
   type ApprovalItem,
   type BriefToolLine,
@@ -90,7 +92,26 @@ import {
 } from './lib/store';
 import { ArtifactViewer, QuickAction, QUICK_ACTIONS } from './components/TaskPanel';
 import { TabBar, type AppTab } from './components/TabBar';
-import { NamePlate } from './components/NamePlate';
+import { NamePlate, type PlateFeedLine } from './components/NamePlate';
+import { matchBrowserWindowAsk } from './lib/browserIntent';
+import {
+  UNLOCKED_LANE_FLAG,
+  detectExplicitAsk,
+  unlockedConsent,
+  unlockedConsentAt,
+  storeUnlockedConsent,
+} from './lib/unlockedLane';
+import { UnlockedGateModal } from './components/UnlockedGateModal';
+import {
+  ProfileHub,
+  type ActivityEntry,
+  type ApprovalHistoryEntry,
+  type BrowserTaskEntry,
+  type CrewCard,
+  type FileFolder,
+} from './components/ProfileHub';
+import { SettingsPage } from './components/SettingsPage';
+import { headFor } from './components/AntAvatar';
 import {
   FeedView,
   IdeasView,
@@ -477,6 +498,121 @@ function AppShell() {
   }, [scope]);
 
   /* ---------------- Send ---------------- */
+  /* Agent identity (Profile Hub): the owner can rename the agent
+   * and change its avatar — real choices, persisted per device. */
+  const [agentName, setAgentName] = useState<string>(() => {
+    try {
+      return window.localStorage.getItem('anthony_asi_agent_name_v1') || 'Anthony ASI';
+    } catch {
+      return 'Anthony ASI';
+    }
+  });
+  const [agentAvatar, setAgentAvatar] = useState<string>(() => {
+    try {
+      return window.localStorage.getItem('anthony_asi_agent_avatar_v1') || '/images/heads/head-chief.webp';
+    } catch {
+      return '/images/heads/head-chief.webp';
+    }
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('anthony_asi_agent_name_v1', agentName);
+    } catch { /* private mode */ }
+  }, [agentName]);
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('anthony_asi_agent_avatar_v1', agentAvatar);
+    } catch { /* private mode */ }
+  }, [agentAvatar]);
+
+  /* The Share pill docks into the top bar on EVERY app tab (owner
+   * fix: it used to fall back to a bottom seat on Feed/Library and
+   * overlap the tab row). index.css keys the dock to this class. */
+  useEffect(() => {
+    document.documentElement.classList.add('aa-app-mounted');
+    return () => document.documentElement.classList.remove('aa-app-mounted');
+  }, []);
+
+  /* 18+ unlocked-lane gate: the held ask while the consent prompt
+   * is up (Amendment 4). */
+  const [unlockedGateText, setUnlockedGateText] = useState<string | null>(null);
+
+  /* Self-upload video task (Amendment 4C): the pending upload
+   * waiting for its instruction. */
+  const [pendingVideo, setPendingVideo] = useState<{ taskId: string; name: string } | null>(null);
+  const pendingVideoRef = useRef<{ taskId: string; name: string } | null>(null);
+
+  /* Append a user message + a finished assistant message to the
+   * active conversation (creating one if needed) — the shared
+   * shape behind the instant action answers (window card,
+   * unlocked lane, video tasks). No model call is spent. */
+  const appendExchange = (
+    userText: string,
+    assistant: Partial<Message> & { content: string },
+  ) => {
+    const userMsg: Message = {
+      id: `user-${Date.now()}`,
+      role: 'user',
+      content: userText,
+      timestamp: Date.now(),
+    };
+    const asstMsg: Message = {
+      id: `asst-${Date.now() + 1}`,
+      role: 'assistant',
+      timestamp: Date.now() + 1,
+      ...assistant,
+    };
+    const conv = conversations.find((c) => c.id === activeId) || null;
+    if (!conv) {
+      const newConv: Conversation = {
+        id: `mission-${Date.now()}`,
+        title: userText.slice(0, 30) || 'New chat',
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+        messages: [userMsg, asstMsg],
+      };
+      setConversations((prev) => [newConv, ...prev]);
+      setActiveId(newConv.id);
+    } else {
+      setConversations((prev) =>
+        prev.map((c) => {
+          if (c.id !== conv.id) return c;
+          const updatedTitle =
+            (c.title === 'New chat' || c.title === 'New Mission') && userText
+              ? userText.slice(0, 32).trim() + (userText.length > 32 ? '...' : '')
+              : c.title;
+          return {
+            ...c,
+            title: updatedTitle,
+            updatedAt: Date.now(),
+            messages: [...c.messages, userMsg, asstMsg],
+          };
+        }),
+      );
+    }
+  };
+
+  /* Self-upload: picking a video creates its tracked task at once;
+   * the user's next message becomes the instruction (handled in
+   * handleSendMessage via pendingVideoRef). */
+  const handleVideoTask = (file: File) => {
+    const taskId = `task-${Date.now()}`;
+    const task: TaskItem = {
+      id: taskId,
+      title: `Video task — ${file.name}`,
+      kind: 'chat',
+      status: 'running',
+      conversationId: activeId ?? 'chat',
+      prompt: '(awaiting instruction)',
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+    setTasks((prev) => [task, ...prev]);
+    const pv = { taskId, name: file.name };
+    pendingVideoRef.current = pv;
+    setPendingVideo(pv);
+  };
+
   const handleSendMessage = useCallback(
     async (text: string, image?: ChatImage) => {
       if (!text && !image) return;
@@ -488,6 +624,99 @@ function AppShell() {
         if (fact && !image) {
           addMemory(fact);
           setMemoryNote(fact.replace(/\.$/, ''));
+        }
+      }
+
+      // 18+ UNLOCKED LANE GATE (Amendment 4, Venice-style): an
+      // explicit ask first meets ONE consent prompt — confirm 18+
+      // and agree to the rules. Consent is stored per user, so it
+      // is never re-asked per message; declining keeps the standard
+      // lane and the ask does not send. A consented ask gets the
+      // honest not-seated answer while no unlocked model is seated
+      // — the standard model never fakes an unlocked reply.
+      if (text && !image && UNLOCKED_LANE_FLAG && detectExplicitAsk(text)) {
+        if (!unlockedConsent(scope)) {
+          setUnlockedGateText(text);
+          return;
+        }
+        appendExchange(text, { content: tr('unlocked.notSeated') });
+        return;
+      }
+
+      // SELF-UPLOAD VIDEO TASK (Amendment 4C): a message sent
+      // while a video upload is pending becomes that task's
+      // instruction — tracked in Tasks & Results with an honest
+      // status (the media engine on the Lenovo is not lit yet, so
+      // the task waits there; the video never leaves the device).
+      const pv = pendingVideoRef.current;
+      if (text && !image && pv) {
+        pendingVideoRef.current = null;
+        setPendingVideo(null);
+        setTasks((prev) =>
+          prev.map((tk) =>
+            tk.id === pv.taskId
+              ? { ...tk, title: `Video — ${text.slice(0, 44)}`, prompt: text, updatedAt: Date.now() }
+              : tk,
+          ),
+        );
+        appendExchange(text, { content: tr('video.taskNote') });
+        return;
+      }
+
+      // APPS = ACTIONS (owner verdict, Oct 25 2026): "pull up the
+      // browser window" is an ACTION, not a chat topic. Root cause
+      // of the dead ask: the only road from chat to the browser was
+      // a server SSE action frame — when the model answered in words
+      // instead of emitting the frame, nothing fired; and when the
+      // frame did fire, the app yanked the user out of the chat to
+      // the full Browser screen. The ask is now matched HERE, on the
+      // client, and answered with the Obsidian Browser window card
+      // in the stream (lib/browserIntent.ts). No model call is spent.
+      if (text && !image) {
+        const windowAsk = matchBrowserWindowAsk(text);
+        if (windowAsk) {
+          const userMsg: Message = {
+            id: `user-${Date.now()}`,
+            role: 'user',
+            content: text,
+            timestamp: Date.now(),
+          };
+          const cardMsg: Message = {
+            id: `asst-${Date.now() + 1}`,
+            role: 'assistant',
+            content: tr('window.here'),
+            windowCard: { url: windowAsk.url, driver: 'you' },
+            timestamp: Date.now() + 1,
+          };
+          const conv = conversations.find((c) => c.id === activeId) || null;
+          if (!conv) {
+            const newConv: Conversation = {
+              id: `mission-${Date.now()}`,
+              title: text.slice(0, 30) || 'New chat',
+              createdAt: Date.now(),
+              updatedAt: Date.now(),
+              messages: [userMsg, cardMsg],
+            };
+            setConversations((prev) => [newConv, ...prev]);
+            setActiveId(newConv.id);
+          } else {
+            setConversations((prev) =>
+              prev.map((c) => {
+                if (c.id !== conv.id) return c;
+                const updatedTitle =
+                  (c.title === 'New chat' || c.title === 'New Mission') && text
+                    ? text.slice(0, 32).trim() + (text.length > 32 ? '...' : '')
+                    : c.title;
+                return {
+                  ...c,
+                  title: updatedTitle,
+                  updatedAt: Date.now(),
+                  messages: [...c.messages, userMsg, cardMsg],
+                };
+              })
+            );
+          }
+          return;
         }
       }
 
@@ -626,6 +855,115 @@ function AppShell() {
         }
       }
 
+      // Video-generation requests ("create a video of …") via
+      // /api/video/generate + /api/video/status (Amendment 4A). The
+      // pipeline answers honestly: warming_up (no provider seated)
+      // becomes a plain note naming the provider state — never a
+      // fake player; a returned render attaches as generatedVideo.
+      const isVideoRequest =
+        /^(create|generate|make)(\s+me)?\s+(a\s+)?video\b/i.test(text.trim());
+      if (isVideoRequest) {
+        const finishNote = (note: string) => {
+          setAssistantContent(note);
+          setConversations((prev) =>
+            prev.map((c) =>
+              c.id !== currentConvId
+                ? c
+                : {
+                    ...c,
+                    messages: c.messages.map((m) =>
+                      m.id === assistantMsgId ? { ...m, isStreaming: false } : m
+                    ),
+                  }
+            )
+          );
+          setIsStreaming(false);
+          answeredOnceRef.current = true;
+        };
+        setIsStreaming(true);
+        try {
+          const videoPrompt = text
+            .replace(/^(create|generate|make)(\s+me)?\s+(a\s+)?video(\s+of)?/i, '')
+            .trim();
+          const res = await fetch(apiUrl('/api/video/generate'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+            body: JSON.stringify({ prompt: videoPrompt || text }),
+          });
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({} as any));
+            if (res.status === 429 && errData?.error === 'daily_limit') {
+              setServerUsage({
+                tier: errData.tier, kind: errData.kind, used: errData.used,
+                limit: errData.limit, resetsAt: errData.resetsAt,
+              });
+              finishNote(errData.message || "You've reached today's video limit.");
+              return;
+            }
+            throw new Error(errData.message || errData.error || 'Failed to generate video');
+          }
+          const data = await res.json();
+          if (data.status === 'warming_up' || !data.operationName) {
+            finishNote(
+              "The video maker isn't warmed up yet, so no video was made." +
+                (data.providerError?.message ? `\n\nProvider said: ${data.providerError.message}` : '')
+            );
+            return;
+          }
+          setAssistantContent('Rendering your video…');
+          const op = encodeURIComponent(data.operationName);
+          let done = false;
+          for (let i = 0; i < 27 && !done; i++) {
+            await new Promise((r) => setTimeout(r, 10000));
+            const sres = await fetch(apiUrl(`/api/video/status?name=${op}`), {
+              headers: { ...(await authHeaders()) },
+            });
+            const ctype = sres.headers.get('content-type') || '';
+            if (ctype.includes('video/mp4')) {
+              const blob = await sres.blob();
+              const videoUrl = URL.createObjectURL(blob);
+              incrementUsage();
+              setConversations((prev) =>
+                prev.map((c) => {
+                  if (c.id !== currentConvId) return c;
+                  return {
+                    ...c,
+                    messages: c.messages.map((m) =>
+                      m.id === assistantMsgId
+                        ? {
+                            ...m,
+                            content: `Here is the video for: "${videoPrompt || text}".`,
+                            generatedVideo: videoUrl,
+                            isStreaming: false,
+                          }
+                        : m
+                    ),
+                  };
+                })
+              );
+              setIsStreaming(false);
+              answeredOnceRef.current = true;
+              done = true;
+            } else {
+              const sdata = await sres.json().catch(() => ({} as any));
+              if (sdata.status === 'failed' || sdata.status === 'provider_error') {
+                finishNote(
+                  "The video render didn't finish, so no video was made." +
+                    (sdata.providerError?.message ? `\n\nProvider said: ${sdata.providerError.message}` : '')
+                );
+                done = true;
+              }
+            }
+          }
+          if (!done) {
+            finishNote('Your video is still rendering — ask me again in a bit and I\'ll check on it. No fake finish line: it is not done yet.');
+          }
+          return;
+        } catch (err: any) {
+          console.warn('Direct video generation failed, falling back to chat streaming:', err);
+        }
+      }
+
       // URL reading: the first link in the message is fetched via
       // /api/fetch-url and attached as labeled context (displayed message
       // stays as typed; a failed read never blocks the send).
@@ -738,16 +1076,28 @@ function AppShell() {
                 continue;
               }
               if (parsed.action?.type === 'open_browser') {
-                // The assistant opened a page/search/the browser:
-                // switch to the Browser screen with it loaded.
-                setBrowserRequest({
-                  url:
-                    typeof parsed.action.url === 'string'
-                      ? parsed.action.url
-                      : undefined,
-                  nonce: Date.now(),
-                });
-                setView('browser');
+                // The assistant opened a page: the window lands IN
+                // the stream as the Obsidian Browser card (the Ant
+                // is driving) — the chat is never yanked away to the
+                // full screen (Amendment 3, Oct 25 2026). The card's
+                // Open full expands into the Browser surface.
+                const url =
+                  typeof parsed.action.url === 'string'
+                    ? parsed.action.url
+                    : undefined;
+                setConversations((prev) =>
+                  prev.map((c) => {
+                    if (c.id !== currentConvId) return c;
+                    return {
+                      ...c,
+                      messages: c.messages.map((m) =>
+                        m.id === assistantMsgId
+                          ? { ...m, windowCard: { url, driver: 'bot' as const } }
+                          : m
+                      ),
+                    };
+                  })
+                );
                 continue;
               }
               if (parsed.error) throw new Error(parsed.error);
@@ -1536,6 +1886,73 @@ function AppShell() {
   const chiefStatus = ants[0]
     ? antStatusLine(ants[0], tasks, approvals, Date.now()).text
     : undefined;
+  // LIVE CREW TERMINAL feed (owner, Oct 25 2026 + work-narration
+  // refinement): the name plate's PRIMARY content is live work
+  // narration — what the Chief and each Ant are working on RIGHT
+  // NOW, in the ant's color, fed only by the app's real Tasks &
+  // Results state. Format per line: ANT · the work · progress hint
+  // where the task carries one (elapsed for a running task is
+  // real). Idle lanes are simply not listed; approvals waiting are
+  // secondary lines; a finished line shows only when nothing is
+  // live. Whole crew idle = the quiet status line, as before.
+  const plateFeed: PlateFeedLine[] = (() => {
+    const lines: PlateFeedLine[] = [];
+    const antOf = (id?: string) =>
+      ants.find((a) => a.id === id) ?? (id ? templateById(id) : undefined);
+    const colorOf = (a?: (typeof ants)[number]) =>
+      a ? (a.id === 'chief' ? '#E8ECF3' : a.color) : '#8B95A5';
+    const shortName = (a?: (typeof ants)[number]) =>
+      (a?.name ?? 'Crew').replace(/\s+Ant$/, '').toUpperCase();
+    const elapsed = (t0: number) => {
+      const mins = Math.max(0, Math.floor((Date.now() - t0) / 60000));
+      return mins < 1 ? 'just now' : `${mins}m in`;
+    };
+    if (isStreaming) {
+      lines.push({
+        id: 'stream',
+        text: 'CHIEF · Working on your reply',
+        color: '#E8ECF3',
+      });
+    }
+    const sorted = [...tasks].sort((x, y) => y.updatedAt - x.updatedAt);
+    for (const tk of sorted.filter((x) => x.status === 'running')) {
+      const ant = antOf(tk.antId);
+      lines.push({
+        id: `tk-${tk.id}`,
+        text: `▸ ${shortName(ant)} · ${tk.title} · ${elapsed(tk.createdAt)}`,
+        color: colorOf(ant),
+      });
+    }
+    for (const a of approvals.filter((x) => x.status === 'pending')) {
+      const ant = antOf(a.antId);
+      lines.push({
+        id: `ap-${a.id}`,
+        text: `⚠ ${shortName(ant)} · Needs your OK — ${a.title}`,
+        color: colorOf(ant),
+      });
+    }
+    if (lines.length === 0) {
+      const done = sorted.find((x) => x.status === 'completed');
+      if (done) {
+        const ant = antOf(done.antId);
+        lines.push({
+          id: `tk-${done.id}`,
+          text: `✓ ${shortName(ant)} · ${done.title} — done`,
+          color: colorOf(ant),
+        });
+      }
+      const failed = sorted.find((x) => x.status === 'failed');
+      if (failed) {
+        const ant = antOf(failed.antId);
+        lines.push({
+          id: `tk-${failed.id}`,
+          text: `✗ ${shortName(ant)} · ${failed.title} — failed`,
+          color: '#E63329',
+        });
+      }
+    }
+    return lines.slice(0, 8);
+  })();
   const selectTab = (next: AppTab) => {
     setTab(next);
     if (next === 'chat') setView('chat');
@@ -1543,6 +1960,12 @@ function AppShell() {
   // The Feed is DERIVED from the user's own stores — pending
   // approvals, task states, produced artifacts. Nothing is invented
   // to fill it; an empty store reads as the honest first-run state.
+  // FEED DEDUPE (owner defect, Oct 25 2026): one result = ONE
+  // card. A task's artifact used to ALSO appear as its own "New
+  // file" card beside the task's "Finished" card. Now the file
+  // rides INSIDE its result card (fileName chip, or the image in
+  // the body), and an artifact with a task in the feed never gets
+  // a second card. Task-less artifacts keep their own card.
   const feedItems: FeedItem[] = [
     ...approvals
       .filter((a) => a.status === 'pending')
@@ -1554,37 +1977,174 @@ function AppShell() {
         at: a.updatedAt,
         conversationId: conversations.find((c) => c.antId === a.antId)?.id,
       })),
-    ...tasks.map<FeedItem>((task) => ({
-      id: `tk-${task.id}`,
-      kind:
-        task.status === 'completed'
-          ? 'task-done'
-          : task.status === 'running'
-            ? 'task-running'
-            : 'task-failed',
-      title: task.title,
-      note:
-        task.status === 'completed'
-          ? tr('feed.taskDone')
-          : task.status === 'running'
-            ? tr('feed.taskRunning')
-            : task.status === 'cancelled'
-              ? tr('goal.cancelled')
-              : tr('feed.taskFailed'),
-      at: task.updatedAt,
-      conversationId: task.conversationId,
-    })),
-    ...artifacts.map<FeedItem>((a) => ({
-      id: `ar-${a.id}`,
-      kind: 'artifact',
-      title: a.title,
-      note: tr('feed.newFile'),
-      at: a.createdAt,
-      conversationId: a.conversationId,
-    })),
+    ...tasks.map<FeedItem>((task) => {
+      const art =
+        (task.artifactId ? artifacts.find((a) => a.id === task.artifactId) : undefined) ??
+        artifacts.find((a) => a.taskId === task.id);
+      return {
+        id: `tk-${task.id}`,
+        kind:
+          task.status === 'completed'
+            ? 'task-done'
+            : task.status === 'running'
+              ? 'task-running'
+              : 'task-failed',
+        title: task.title,
+        note:
+          task.status === 'completed'
+            ? tr('feed.taskDone')
+            : task.status === 'running'
+              ? tr('feed.taskRunning')
+              : task.status === 'cancelled'
+                ? tr('goal.cancelled')
+                : tr('feed.taskFailed'),
+        at: task.updatedAt,
+        conversationId: task.conversationId,
+        fileName: art && art.kind !== 'image' ? art.title : undefined,
+        image: art && art.kind === 'image' ? art.content : undefined,
+      };
+    }),
+    ...artifacts
+      .filter((a) => {
+        const ownerTask = tasks.find(
+          (tk) => tk.artifactId === a.id || (a.taskId != null && tk.id === a.taskId),
+        );
+        return !ownerTask;
+      })
+      .map<FeedItem>((a) => ({
+        id: `ar-${a.id}`,
+        kind: 'artifact',
+        title: a.title,
+        note: tr('feed.newFile'),
+        at: a.createdAt,
+        conversationId: a.conversationId,
+        image: a.kind === 'image' ? a.content : undefined,
+      })),
   ]
     .sort((x, y) => y.at - x.at)
     .slice(0, 20);
+
+  /* ——— PROFILE HUB data (parity addendum): every list is derived
+   * from the app's real stores — nothing is invented for the hub. */
+  const activityEntries: ActivityEntry[] = (() => {
+    const out: ActivityEntry[] = [];
+    for (const c of conversations) {
+      for (const m of c.messages) {
+        if (m.role === 'user' && m.content) {
+          out.push({
+            id: `in-${m.id}`,
+            at: m.timestamp,
+            kind: 'input',
+            text: `${tr('profile.you')}: ${m.content.slice(0, 90)}`,
+            color: '#2563EB',
+          });
+        }
+        if (m.windowCard) {
+          let host = 'obsidian browser';
+          try {
+            if (m.windowCard.url) host = new URL(m.windowCard.url).hostname;
+          } catch { /* keep the generic host */ }
+          out.push({
+            id: `win-${m.id}`,
+            at: m.timestamp,
+            kind: 'window',
+            text: `${tr('profile.browserTasks')}: ${host}`,
+            color: '#7C3AED',
+          });
+        }
+      }
+    }
+    for (const tk of tasks) {
+      const ant = ants.find((a) => a.id === tk.antId) ?? (tk.antId ? templateById(tk.antId) : undefined);
+      out.push({
+        id: `tk-${tk.id}`,
+        at: tk.updatedAt,
+        kind: 'task',
+        text: `${(ant?.name ?? 'Crew').replace(/\s+Ant$/, '')} · ${tk.title} — ${tk.status}`,
+        color: ant ? (ant.id === 'chief' ? '#5B6B84' : ant.color) : '#8B95A5',
+      });
+    }
+    for (const a of approvals) {
+      const ant = ants.find((x) => x.id === a.antId) ?? (a.antId ? templateById(a.antId) : undefined);
+      out.push({
+        id: `ap-${a.id}`,
+        at: a.updatedAt,
+        kind: 'approval',
+        text:
+          a.status === 'pending'
+            ? `${(ant?.name ?? 'Crew').replace(/\s+Ant$/, '')} · ${a.title} — needs your OK`
+            : `${tr('profile.approved')} — ${a.title}`,
+        color: '#B45309',
+      });
+    }
+    return out.sort((x, y) => y.at - x.at).slice(0, 40);
+  })();
+
+  const browserTaskEntries: BrowserTaskEntry[] = (() => {
+    const out: BrowserTaskEntry[] = [];
+    for (const c of conversations) {
+      for (const m of c.messages) {
+        if (!m.windowCard) continue;
+        let host = 'obsidian browser';
+        try {
+          if (m.windowCard.url) host = new URL(m.windowCard.url).hostname;
+        } catch { /* keep the generic host */ }
+        out.push({ id: `bt-${m.id}`, at: m.timestamp, host, url: m.windowCard.url, driver: m.windowCard.driver });
+      }
+    }
+    return out.sort((x, y) => y.at - x.at).slice(0, 20);
+  })();
+
+  const approvalHistory: ApprovalHistoryEntry[] = (() => {
+    const out: ApprovalHistoryEntry[] = [];
+    const consentAt = unlockedConsentAt(scope);
+    if (consentAt) out.push({ id: 'consent-18', at: consentAt, text: tr('profile.consent18') });
+    for (const a of approvals.filter((x) => x.status === 'parked')) {
+      out.push({ id: `ap-${a.id}`, at: a.updatedAt, text: `${tr('profile.approved')} — ${a.title}` });
+    }
+    return out.sort((x, y) => y.at - x.at);
+  })();
+
+  // The share carousel shows the HOUSE crew (all 8, from the templates) —
+  // a fresh user's instance list holds only the chief, but the crew is a
+  // house fact, not user data.
+  const crewCards: CrewCard[] = ANT_TEMPLATES.map((tp) => ({
+    id: tp.id,
+    name: tp.name,
+    role: tp.role,
+    src: headFor(tp.color).src,
+  }));
+
+  /* System Files for the hub: the app's real stores as folders. */
+  const hubFiles: FileFolder[] = [
+    {
+      id: 'conversations',
+      name: 'Conversations',
+      items: conversations
+        .map((c) => ({ id: c.id, name: c.title || 'New chat', kind: 'chat', at: c.updatedAt }))
+        .slice(0, 50),
+    },
+    {
+      id: 'tasks',
+      name: 'Tasks & Results',
+      items: tasks.map((tk) => ({ id: tk.id, name: tk.title, kind: tk.kind, at: tk.updatedAt })),
+    },
+    {
+      id: 'artifacts',
+      name: 'Artifacts',
+      items: artifacts.map((a) => ({ id: a.id, name: a.title, kind: a.kind, at: a.createdAt })),
+    },
+    {
+      id: 'memories',
+      name: 'Memories',
+      items: memories.map((m) => ({ id: m.id, name: m.text, kind: 'memory', at: m.updatedAt })),
+    },
+    {
+      id: 'approvals',
+      name: 'Approvals',
+      items: approvals.map((a) => ({ id: a.id, name: a.title, kind: a.status, at: a.updatedAt })),
+    },
+  ];
   const ideaCards: IdeaCard[] = [
     {
       id: 'weather',
@@ -1639,6 +2199,9 @@ function AppShell() {
         tab={tab}
         onSelectTab={selectTab}
         statusLine={chiefStatus}
+        onOpenProfile={() => setView('profile')}
+        agentName={agentName}
+        agentAvatar={agentAvatar}
         onOpenModelSettings={() => openSettings('model')}
         onOpenPro={() => setPaywallOpen(true)}
         modelLabel={modelShort}
@@ -1807,6 +2370,37 @@ function AppShell() {
         <ConnectorsScreen {...topBarProps} />
       ) : view === 'computer' ? (
         <ComputerScreen {...topBarProps} />
+      ) : view === 'settings' ? (
+        <SettingsPage
+          planName={isProSubscriber ? tr('settings.premium') : tr('settings.free')}
+          isPremium={!!isProSubscriber}
+          chatsUsed={serverUsage?.kind === 'chats' ? serverUsage.used : usage.used}
+          chatsLimit={serverUsage?.kind === 'chats' ? serverUsage.limit : null}
+          imagesUsed={serverUsage?.kind === 'images' ? serverUsage.used : 0}
+          imagesLimit={serverUsage?.kind === 'images' ? serverUsage.limit : null}
+          agentName={agentName}
+          userEmail={user?.email ?? null}
+          onBack={() => setView('chat')}
+          onManageSubscription={() => setPaywallOpen(true)}
+          onNavigate={(v) => setView(v as View)}
+          onSignIn={() => setAuthModal('account')}
+          onSignOut={handleSignOut}
+        />
+      ) : view === 'profile' ? (
+        <ProfileHub
+          name={agentName}
+          avatar={agentAvatar}
+          onRename={setAgentName}
+          onAvatar={setAgentAvatar}
+          activity={activityEntries}
+          browserTasks={browserTaskEntries}
+          approvals={approvalHistory}
+          crew={crewCards}
+          files={hubFiles}
+          onOpenConversation={(id) => goChat(id)}
+          onOpenSettingsPage={() => setView('settings')}
+          onClose={() => setView('chat')}
+        />
       ) : view === 'bots' ? (
         <BotConnectors onBackToChat={() => setView('chat')} />
       ) : view === 'ants' ? (
@@ -1863,6 +2457,12 @@ function AppShell() {
           onOpenSidebar={() => setIsSidebarOpen(true)}
           onOpenSettings={() => openSettings()}
           onSelectImagePreview={(url) => setPreviewImageUrl(url)}
+          onOpenWindow={(url) => {
+            setBrowserRequest({ url, nonce: Date.now() });
+            setView('browser');
+          }}
+          onVideoTask={handleVideoTask}
+          pendingVideoName={pendingVideo?.name ?? null}
           onGenerateImageDirectly={handleGenerateImageDirectly}
           onToggleWebSearch={handleToggleWebSearch}
           onChangeModel={requestModelChange}
@@ -1913,6 +2513,9 @@ function AppShell() {
         {view === 'chat' && (
           <NamePlate
             statusLine={isStreaming ? tr('plate.working') : (chiefStatus ?? tr('plate.alwaysOn'))}
+            feed={plateFeed}
+            name={agentName.toUpperCase()}
+            onOpenProfile={() => setView('profile')}
           />
         )}
       </div>
@@ -1978,6 +2581,16 @@ function AppShell() {
       <OwnerDeckModal open={deckOpen} onClose={() => setDeckOpen(false)} />
 
       <PaywallModal isOpen={paywallOpen} onClose={() => setPaywallOpen(false)} />
+      <UnlockedGateModal
+        open={unlockedGateText !== null}
+        onDecline={() => setUnlockedGateText(null)}
+        onAgree={() => {
+          storeUnlockedConsent(scope);
+          const held = unlockedGateText;
+          setUnlockedGateText(null);
+          if (held) appendExchange(held, { content: tr('unlocked.notSeated') });
+        }}
+      />
 
       {/* In-house ads: server-tier-gated (owner/premium get no pop-ups);
           renders nothing unless the /api/ads feed carries cards.

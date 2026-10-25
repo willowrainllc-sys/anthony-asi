@@ -84,6 +84,10 @@ export default function WelcomeScreen({
         }
       `}</style>
 
+      {/* Living background (owner, Oct 25 2026): the same soft
+          blue-white flow as the chat home, behind the swarm. */}
+      <div className="asi-flow-bg pointer-events-none absolute inset-0" aria-hidden="true" />
+
       {/* Language switch — the door itself is bilingual (house law);
           the drawer carries the same switch inside the app. */}
       <div

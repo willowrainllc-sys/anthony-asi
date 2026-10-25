@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { X, Settings, Sparkles, Volume2, Cpu, RotateCcw, Check, Sliders, Shield, UserRound, Trash2, Lock } from 'lucide-react';
+import { X, Settings, Sparkles, Volume2, Cpu, RotateCcw, Check, Sliders, Shield, UserRound, Trash2, Lock, Sun, Moon } from 'lucide-react';
 import { AppSettings, AVAILABLE_MODELS, PERSONA_PRESETS, DEFAULT_PERSONA } from '../../types';
+import { readStoredTheme, setTheme, type AppTheme } from '../../lib/theme';
 import type { AuthUser } from '../../lib/supabase';
 import { useSubscription, PRO_MODEL_ID } from '../../lib/subscription';
+import { useLang } from '../../lib/lang';
+import { WEEKLY_LIMIT } from '../../lib/store';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -24,6 +27,14 @@ interface SettingsModalProps {
   onExportAll?: () => void;
   onDeleteAllConversations?: () => void;
   conversationCount?: number;
+  /** Weekly meter count for the plan card on top (real store value). */
+  usageUsed?: number;
+  /**
+   * Tab to land on when the modal opens (PROOF F21: deep links like the
+   * API screen's "Manage in Settings" open the tab they mean — Account —
+   * not wherever the modal last happened to be).
+   */
+  initialTab?: 'persona' | 'model' | 'voice' | 'theme' | 'account';
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -37,7 +48,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onExportAll,
   onDeleteAllConversations,
   conversationCount,
+  usageUsed,
+  initialTab,
 }) => {
+  const { t } = useLang();
   const { isProSubscriber } = useSubscription();
   const [current, setCurrent] = useState<AppSettings>({ ...settings });
   // Gap-closure fix: re-sync the editor every time the modal opens, so a
@@ -47,6 +61,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     if (isOpen) {
       setCurrent({ ...settings });
       setDeleteStep('idle');
+      setActiveTab(initialTab ?? 'persona');
+      setExportNote(null);
+      setDeleteChatsStep('idle');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
@@ -59,6 +76,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [activeTab, setActiveTab] = useState<'persona' | 'model' | 'voice' | 'theme' | 'account'>('persona');
   const [savedToast, setSavedToast] = useState(false);
   const [deleteStep, setDeleteStep] = useState<'idle' | 'confirm' | 'busy' | 'done' | 'unavailable'>('idle');
+  // PROOF F19/F1: export + delete-all get in-app feedback and an in-app
+  // confirm (window.confirm is swallowed by some webviews, which made
+  // both buttons look dead). State lives here so the result is visible
+  // on the exact control that was tapped.
+  const [exportNote, setExportNote] = useState<string | null>(null);
+  const [deleteChatsStep, setDeleteChatsStep] = useState<'idle' | 'confirm' | 'done'>('idle');
+  // Appearance theme (Light default / Dark option): NOT part of
+  // AppSettings — it applies instantly and persists per device via
+  // lib/theme, so it never waits on this modal's Save button.
+  const [appTheme, setAppTheme] = useState<AppTheme>('dark');
+  useEffect(() => {
+    if (isOpen) setAppTheme(readStoredTheme());
+  }, [isOpen]);
+  const chooseTheme = (t: AppTheme) => {
+    setTheme(t);
+    setAppTheme(t);
+  };
 
   if (!isOpen) return null;
 
@@ -108,7 +142,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 Assistant Settings
               </h2>
               <p className="text-xs text-[#94A3B8]">
-                Configure Anthony Asi's persona, model intelligence, and voice behavior
+                Configure Anthony ASI's persona, model intelligence, and voice behavior
               </p>
             </div>
           </div>
@@ -120,11 +154,41 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </button>
         </div>
 
+        {/* Plan / usage card — rides the top of Settings (Oct 25 2026).
+            Real values only: the subscription hook + the weekly meter. */}
+        <div className="px-5 pt-4" data-testid="settings-plan-card">
+          <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/[0.04] px-4 py-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">{t('plan.title')}</p>
+              <p className="truncate text-sm font-bold text-white">
+                {isProSubscriber ? t('plan.pro') : user ? t('plan.free') : t('plan.guest')}
+              </p>
+              {typeof usageUsed === 'number' && (
+                <p className="text-[11.5px] text-[#94A3B8]">
+                  {t('plan.usage')
+                    .replace('{used}', String(usageUsed))
+                    .replace('{limit}', String(WEEKLY_LIMIT))}
+                </p>
+              )}
+            </div>
+            {!isProSubscriber && onProUpsell && (
+              <button
+                type="button"
+                onClick={onProUpsell}
+                data-testid="settings-plan-upgrade"
+                className="shrink-0 rounded-full bg-[#2563EB] px-3.5 py-2 text-[12px] font-bold text-white transition hover:bg-[#1D4ED8] cursor-pointer"
+              >
+                {t('plan.seePro')}
+              </button>
+            )}
+          </div>
+        </div>
+
         {/* Tabs */}
-        <div className="flex border-b border-white/15 bg-[#030306] px-4 pt-2 gap-2 text-xs font-medium">
+        <div className="flex border-b border-white/15 bg-[#030306] px-4 pt-2 gap-2 text-xs font-medium overflow-x-auto max-w-full">
           <button
             onClick={() => setActiveTab('persona')}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-t-lg transition-all cursor-pointer border-b-2 ${
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-t-lg transition-all cursor-pointer border-b-2 whitespace-nowrap shrink-0 ${
               activeTab === 'persona'
                 ? 'border-[#2563EB] text-[#93C5FD] bg-white/10'
                 : 'border-transparent text-[#94A3B8] hover:text-[#F8FAFC]'
@@ -134,7 +198,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </button>
           <button
             onClick={() => setActiveTab('model')}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-t-lg transition-all cursor-pointer border-b-2 ${
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-t-lg transition-all cursor-pointer border-b-2 whitespace-nowrap shrink-0 ${
               activeTab === 'model'
                 ? 'border-[#2563EB] text-[#93C5FD] bg-white/10'
                 : 'border-transparent text-[#94A3B8] hover:text-[#F8FAFC]'
@@ -144,7 +208,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </button>
           <button
             onClick={() => setActiveTab('voice')}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-t-lg transition-all cursor-pointer border-b-2 ${
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-t-lg transition-all cursor-pointer border-b-2 whitespace-nowrap shrink-0 ${
               activeTab === 'voice'
                 ? 'border-[#2563EB] text-[#93C5FD] bg-white/10'
                 : 'border-transparent text-[#94A3B8] hover:text-[#F8FAFC]'
@@ -154,17 +218,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </button>
           <button
             onClick={() => setActiveTab('theme')}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-t-lg transition-all cursor-pointer border-b-2 ${
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-t-lg transition-all cursor-pointer border-b-2 whitespace-nowrap shrink-0 ${
               activeTab === 'theme'
                 ? 'border-[#2563EB] text-[#93C5FD] bg-white/10'
                 : 'border-transparent text-[#94A3B8] hover:text-[#F8FAFC]'
             }`}
           >
-            <Sliders size={14} /> Ambience
+            <Sliders size={14} /> Appearance
           </button>
           <button
             onClick={() => setActiveTab('account')}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-t-lg transition-all cursor-pointer border-b-2 ${
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-t-lg transition-all cursor-pointer border-b-2 whitespace-nowrap shrink-0 ${
               activeTab === 'account'
                 ? 'border-[#2563EB] text-[#93C5FD] bg-white/10'
                 : 'border-transparent text-[#94A3B8] hover:text-[#F8FAFC]'
@@ -215,18 +279,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     Custom System Instruction
                   </label>
                   <span className="text-[11px] text-[#64748B] font-mono">
-                    {current.persona.length} chars
+                    {`${current.persona.length} chars`}
                   </span>
                 </div>
                 <textarea
                   rows={6}
                   value={current.persona}
                   onChange={(e) => setCurrent({ ...current, persona: e.target.value })}
-                  placeholder="Define how Anthony Asi thinks, communicates, and assists you..."
+                  placeholder="Define how Anthony ASI thinks, communicates, and assists you..."
                   className="w-full p-3.5 rounded-xl bg-[#030306] border border-white/20 text-[#F8FAFC] font-mono text-xs leading-relaxed focus:outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB] transition-all resize-none"
                 />
                 <p className="text-[11px] text-[#94A3B8] mt-1">
-                  Anthony Asi will adhere to this system instruction during every conversation.
+                  Anthony ASI will adhere to this system instruction during every conversation.
                 </p>
               </div>
             </div>
@@ -239,7 +303,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   Active Gemini Model
                 </label>
                 <p className="text-xs text-[#94A3B8] mb-3">
-                  Select which Google Gemini foundational model powers Anthony Asi's responses.
+                  Select which Google Gemini foundational model powers Anthony ASI's responses.
                 </p>
               </div>
 
@@ -415,6 +479,51 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           {activeTab === 'theme' && (
             <div className="space-y-4">
+              <div className="p-4 rounded-xl bg-[#070911] border border-white/15">
+                <span className="font-semibold text-sm text-white block">
+                  {t('theme.heading')}
+                </span>
+                <p className="text-xs text-[#94A3B8] mt-1 leading-relaxed">
+                  {t('theme.body')}
+                </p>
+                <div
+                  className="mt-3 grid grid-cols-2 gap-2"
+                  role="radiogroup"
+                  aria-label="Appearance theme"
+                  data-testid="theme-picker"
+                >
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={appTheme === 'dark'}
+                    data-testid="theme-dark"
+                    onClick={() => chooseTheme('dark')}
+                    className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold cursor-pointer border ${
+                      appTheme === 'dark'
+                        ? 'bg-[#2563EB] text-white border-[#2563EB]'
+                        : 'bg-white/5 text-[#F8FAFC] border-white/15 hover:bg-white/10'
+                    }`}
+                  >
+                    <Moon size={15} /> {t('theme.dark')}
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={appTheme === 'light'}
+                    data-testid="theme-light"
+                    onClick={() => chooseTheme('light')}
+                    className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold cursor-pointer border ${
+                      appTheme === 'light'
+                        ? 'bg-[#2563EB] text-white border-[#2563EB]'
+                        : 'bg-white/5 text-[#F8FAFC] border-white/15 hover:bg-white/10'
+                    }`}
+                  >
+                    <Sun size={15} /> {t('theme.light')}
+                    <span className="text-[10px] font-extrabold tracking-wider uppercase opacity-80">{t('theme.default')}</span>
+                  </button>
+                </div>
+              </div>
+
               <div className="p-4 rounded-xl bg-[#070911] border border-white/15 flex items-center justify-between">
                 <div>
                   <span className="font-semibold text-sm text-white block">
@@ -458,7 +567,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <p className="text-xs text-[#94A3B8] mt-1 leading-relaxed">
                   {user
                     ? 'Your conversations, memories, and usage are saved to your account. Session events (sign up, log in, log out, revocation) are logged for 7 days only, with hashed IPs — never raw addresses.'
-                    : 'You are browsing as a guest. Guest work lives only on this device — there is no account to delete. Sign in from the account row in the menu to save your work to an account.'}
+                    : 'You are browsing as a guest. Guest chats and memory live only on this device, and you can erase them right here — Delete all conversations below, and Delete all memory on the Memory page. There is no server account to delete yet: sign in from the account row in the menu to save your work to an account, and once you have one, account deletion starts on this tab.'}
                 </p>
               </div>
 
@@ -471,7 +580,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   {' · '}
                   <a href="/delete-account.html" className="text-[#93C5FD] underline underline-offset-2">Delete account page</a>
                 </p>
-                <p>We never sell your personal data. Deleting your account signs you out everywhere at once, starts a 7-day grace period (sign back in to cancel), then permanently erases your conversations, memories, usage, and session logs.</p>
+                <p>We never sell your personal data. Deleting your account signs you out everywhere at once, starts a 7-day grace period (sign back in to cancel), then permanently erases your conversations, memories, usage, and session logs. If the Delete account button below says in-app deletion is not live for your account yet, the account deletion page and the email path complete the same deletion, with the same 7-day rule.</p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-[#070911] border border-white/15 text-xs text-[#94A3B8] leading-relaxed space-y-1.5" data-testid="settings-help">
+                <span className="text-[#93C5FD] font-semibold block text-sm">Help</span>
+                <p>
+                  Stuck on something? Email the crew at{' '}
+                  <a href="mailto:willow.rain.llc@gmail.com" className="text-[#93C5FD] underline underline-offset-2">
+                    willow.rain.llc@gmail.com
+                  </a>
+                  {' '}— a real person reads it. The{' '}
+                  <a href="/privacy.html" target="_blank" rel="noreferrer" className="text-[#93C5FD] underline underline-offset-2">Privacy Policy</a>
+                  {' '}and{' '}
+                  <a href="/terms.html" target="_blank" rel="noreferrer" className="text-[#93C5FD] underline underline-offset-2">Terms of Use</a>
+                  {' '}answer most questions about your data and your plan.
+                </p>
               </div>
 
               <div className="p-4 rounded-xl bg-[#070911] border border-white/15 text-xs text-[#94A3B8] leading-relaxed space-y-2">
@@ -479,29 +603,68 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <p>One JSON file with your conversations, memories, tasks, and artifacts — the same data this app keeps for you, in a file you own.</p>
                 <button
                   type="button"
-                  onClick={() => onExportAll?.()}
+                  onClick={() => {
+                    onExportAll?.();
+                    setExportNote('Export started — look for anthony-asi-export.json in your downloads.');
+                  }}
                   data-testid="export-all"
                   className="px-4 py-2 rounded-lg bg-[#2563EB] text-white text-xs font-bold cursor-pointer"
                 >
                   Export all data
                 </button>
+                {exportNote && (
+                  <p className="text-[#93C5FD]" data-testid="export-feedback" role="status">
+                    {exportNote}
+                  </p>
+                )}
               </div>
 
               <div className="p-4 rounded-xl bg-[#070911] border border-red-400/30">
                 <span className="font-semibold text-sm text-white block">Danger zone</span>
                 <p className="text-xs text-[#94A3B8] mt-1 leading-relaxed">
-                  Delete every conversation in this account scope ({conversationCount ?? 0} right now). Memories, tasks, and your account stay. This cannot be undone.
+                  {`Delete every conversation in this account scope (${conversationCount ?? 0} right now). Memories, tasks, and your account stay. This cannot be undone.`}
                 </p>
-                <button
-                  type="button"
-                  data-testid="delete-all-chats"
-                  onClick={() => {
-                    if (confirm('Delete ALL conversations? This cannot be undone.')) onDeleteAllConversations?.();
-                  }}
-                  className="mt-2.5 px-4 py-2 rounded-lg border border-red-400/50 text-red-200 hover:bg-red-500/10 text-xs font-bold cursor-pointer"
-                >
-                  Delete all conversations
-                </button>
+                {deleteChatsStep === 'done' ? (
+                  <p className="text-xs text-[#93C5FD] mt-2 leading-relaxed" data-testid="delete-chats-done" role="status">
+                    All conversations deleted — a fresh chat is ready. Memories, tasks, and your account were not touched.
+                  </p>
+                ) : deleteChatsStep === 'confirm' ? (
+                  <div className="mt-2.5 space-y-2" data-testid="delete-chats-confirm">
+                    <p className="text-xs text-red-200 leading-relaxed">
+                      {`Really delete all ${conversationCount ?? 0} conversations? This cannot be undone.`}
+                    </p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        data-testid="delete-all-chats-confirm"
+                        onClick={() => {
+                          onDeleteAllConversations?.();
+                          setDeleteChatsStep('done');
+                        }}
+                        className="px-4 py-2 rounded-lg bg-red-500/90 hover:bg-red-500 text-white text-xs font-bold cursor-pointer"
+                      >
+                        Yes, delete all conversations
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteChatsStep('idle')}
+                        className="px-4 py-2 rounded-lg text-xs font-medium text-[#F8FAFC] hover:bg-white/10 cursor-pointer"
+                      >
+                        Keep them
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    data-testid="delete-all-chats"
+                    disabled={(conversationCount ?? 0) === 0}
+                    onClick={() => setDeleteChatsStep('confirm')}
+                    className="mt-2.5 px-4 py-2 rounded-lg border border-red-400/50 text-red-200 hover:bg-red-500/10 text-xs font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {(conversationCount ?? 0) === 0 ? 'No conversations to delete' : 'Delete all conversations'}
+                  </button>
+                )}
               </div>
 
               {user && (

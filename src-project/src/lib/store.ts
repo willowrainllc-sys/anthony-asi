@@ -1,5 +1,5 @@
 /**
- * Per-user data layer for Anthony Asi.
+ * Per-user data layer for Anthony ASI.
  *
  * Scoping rule (blueprint §3): every piece of user data — conversations,
  * memories, usage — is keyed by a scope id. Guests get the scope `guest`;
@@ -43,6 +43,8 @@ export interface TaskItem {
   kind: TaskKind;
   status: TaskStatus;
   conversationId: string;
+  /** the Ant running this task, when it came from an Ant thread */
+  antId?: string;
   prompt: string;
   createdAt: number;
   updatedAt: number;
@@ -463,7 +465,7 @@ export function deleteRemoteArtifact(userId: string, artifactId: string): void {
 /** Full per-scope data export (gap-closure: Settings → Export all data). */
 export function buildFullExport(scope: string): string {
   const payload = {
-    app: 'Anthony Asi',
+    app: 'Anthony ASI',
     scope: scope === GUEST_SCOPE ? 'guest' : 'account',
     exportedAt: new Date().toISOString(),
     conversations: loadConversations(scope) || [],

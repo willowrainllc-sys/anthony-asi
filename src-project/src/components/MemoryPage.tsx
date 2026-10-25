@@ -52,6 +52,11 @@ export const MemoryPage: React.FC<MemoryPageProps> = ({
   const [adding, setAdding] = useState(false);
   const [newText, setNewText] = useState('');
   const [newScope, setNewScope] = useState('General');
+  // PROOF F2: Delete-all gets an in-app confirm + visible result —
+  // window.confirm is swallowed by some webviews, and with an empty
+  // memory the old handler silently did nothing at all.
+  const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
+  const [deleteAllNote, setDeleteAllNote] = useState<string | null>(null);
 
   const scopes = useMemo(() => {
     const set = new Set<string>();
@@ -73,7 +78,7 @@ export const MemoryPage: React.FC<MemoryPageProps> = ({
 
   const handleExport = () => {
     const payload = {
-      app: 'Anthony Asi',
+      app: 'Anthony ASI',
       exportedAt: new Date().toISOString(),
       memories: memories.map((m) => ({
         text: m.text,
@@ -128,8 +133,12 @@ export const MemoryPage: React.FC<MemoryPageProps> = ({
         </p>
         <h1 className="font-serif-display text-[36px] leading-tight text-[#F8FAFC] mt-2">Memory</h1>
         <p className="text-[#94A3B8] leading-relaxed text-[15px] mt-2">
-          Everything Anthony Asi remembers about you lives here. Edit it, delete it, or export
+          Everything Anthony ASI remembers about you lives here. Edit it, delete it, or export
           it — there is no hidden second copy. Your chats are never used to train models.
+        </p>
+        <p className="text-[#64748B] leading-relaxed text-[13px] mt-2">
+          Stored on this device, in this browser — memory does not sync to your other
+          devices, and clearing this site's browser data erases it.
         </p>
 
         {/* Scope tabs */}
@@ -260,7 +269,7 @@ export const MemoryPage: React.FC<MemoryPageProps> = ({
               value={newText}
               onChange={(e) => setNewText(e.target.value)}
               rows={3}
-              placeholder="Something Anthony Asi should remember…"
+              placeholder="Something Anthony ASI should remember…"
               className="w-full bg-[#030306] border border-white/15 rounded-lg p-2.5 text-sm text-[#F8FAFC] placeholder-[#64748B] focus:outline-none focus:border-[#2563EB]/60 resize-none"
             />
             <label className="block mt-2 text-[11px] text-[#94A3B8]">
@@ -303,7 +312,7 @@ export const MemoryPage: React.FC<MemoryPageProps> = ({
         {/* Memory on/off */}
         <div className="rounded-2xl bg-[#070911] border border-white/10 p-4 mt-4 flex justify-between items-center gap-4">
           <div>
-            <strong className="text-sm text-[#F8FAFC]">Memory is {memoryEnabled ? 'on' : 'off'}</strong>
+            <strong className="text-sm text-[#F8FAFC]">{`Memory is ${memoryEnabled ? 'on' : 'off'}`}</strong>
             <p className="text-xs text-[#94A3B8] mt-0.5 leading-relaxed">
               New memories are announced in chat the moment they are saved.
             </p>
@@ -334,15 +343,56 @@ export const MemoryPage: React.FC<MemoryPageProps> = ({
           </button>
           <button
             onClick={() => {
-              if (memories.length && confirm('Delete ALL memory? This cannot be undone.')) {
-                onDeleteAll();
+              if (memories.length === 0) {
+                setDeleteAllNote('Memory is already empty — there is nothing to delete.');
+                return;
               }
+              setDeleteAllNote(null);
+              setConfirmDeleteAll(true);
             }}
+            data-testid="memory-delete-all"
             className="text-[#F8FAFC] px-2 py-2 cursor-pointer"
           >
             Delete all memory
           </button>
         </div>
+        {confirmDeleteAll && (
+          <div
+            className="mt-3 rounded-2xl border border-red-400/40 bg-red-500/10 p-4 text-sm"
+            data-testid="memory-delete-all-confirm"
+            role="alertdialog"
+            aria-label="Confirm delete all memory"
+          >
+            <p className="text-red-100 leading-relaxed">
+              {`Delete all ${memories.length} ${memories.length === 1 ? 'memory' : 'memories'}? This cannot be undone.`}
+            </p>
+            <div className="flex gap-2 mt-3">
+              <button
+                onClick={() => {
+                  const n = memories.length;
+                  onDeleteAll();
+                  setConfirmDeleteAll(false);
+                  setDeleteAllNote(`All memory deleted — ${n} ${n === 1 ? 'item' : 'items'} erased.`);
+                }}
+                data-testid="memory-delete-all-yes"
+                className="px-4 py-2 rounded-lg bg-red-500/90 hover:bg-red-500 text-white text-xs font-bold cursor-pointer"
+              >
+                Yes, delete all memory
+              </button>
+              <button
+                onClick={() => setConfirmDeleteAll(false)}
+                className="px-4 py-2 rounded-lg border border-white/15 text-xs text-[#F8FAFC] cursor-pointer"
+              >
+                Keep my memory
+              </button>
+            </div>
+          </div>
+        )}
+        {deleteAllNote && (
+          <p className="mt-3 text-sm text-[#93C5FD]" data-testid="memory-delete-all-note" role="status">
+            {deleteAllNote}
+          </p>
+        )}
       </div>
       </div>
     </div>

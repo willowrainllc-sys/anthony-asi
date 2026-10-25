@@ -27,6 +27,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X, ExternalLink, Store, Handshake } from 'lucide-react';
 import { fetchAdFeed, NO_ADS, type AdCardData, type AdFeedData } from '../lib/ads';
+import { popupSlot, POPUP_RETRY_MS } from '../lib/popupSlot';
 
 /* Test-build timing flag (same build-time constant PartnerPopup
  * uses; never set in the shipped build). */
@@ -63,17 +64,39 @@ function rememberShown(storageKey: string, id: string): void {
   }
 }
 
-/* Partner brand tiles: partner cards NEVER wear a store product
- * photo (the server feed's poster fallback is a house image — the
- * client does not use posters for affiliate cards at all). Each
- * partner gets a clean text-forward brand tile: its own initial on
- * its own brand-tinted gradient. Unknown partners get a stable
- * palette color hashed from the title. */
+/* Partner brand art (owner ruling, Oct 25 2026 ~17:02 — "Icons
+ * don't have ad images"): partner cards carry REAL images — each
+ * partner's own official brand art, bundled as LOCAL assets (no
+ * runtime hotlinks). Venice also carries its official loop video.
+ * The letter tile below survives ONLY as the load-failure fallback.
+ * Sources are recorded in UIFIX2-BUILD-NOTES.md. */
+const BRAND_ART: {
+  match: string;
+  src: string;
+  video?: string;
+  fit?: 'cover' | 'contain';
+  pos?: string;
+  bg: string;
+}[] = [
+  { match: 'venice', src: '/ads/partners/venice.webp', video: '/ads/partners/venice-loop.mp4', bg: '#000000' },
+  { match: 'hostinger', src: '/ads/partners/hostinger.png', bg: '#673de6' },
+  { match: 'square', src: '/ads/partners/square-logo.svg', fit: 'contain', bg: '#ffffff' },
+  { match: 'swagbucks', src: '/ads/partners/swagbucks.svg', fit: 'contain', bg: '#ffffff' },
+];
+
+function brandArt(card: AdCardData) {
+  const title = (card.title || '').toLowerCase();
+  return BRAND_ART.find((b) => title.includes(b.match));
+}
+
+/* Fallback tiles (image failed to load): a text-forward brand tile —
+ * the partner's initial on its brand-tinted gradient. Unknown
+ * partners get a stable palette color hashed from the title. */
 const BRAND_TILES: { match: string; bg: string; mark: string }[] = [
   { match: 'venice', bg: 'linear-gradient(135deg,#0B0F19,#3F4756)', mark: 'V' },
   { match: 'hostinger', bg: 'linear-gradient(135deg,#5025D1,#8B5CF6)', mark: 'h' },
   { match: 'square', bg: 'linear-gradient(135deg,#006AFF,#00B2FF)', mark: 'S' },
-  { match: 'swagbucks', bg: 'linear-gradient(135deg,#0E7A3D,#22A355)', mark: 'S' },
+  { match: 'swagbucks', bg: 'linear-gradient(135deg,#3166F6,#083AC4)', mark: 'S' },
 ];
 const TILE_PALETTE = ['#2456E6', '#E05E00', '#177A43', '#7A2BE0', '#0E7490', '#B42318'];
 
@@ -106,11 +129,12 @@ function BrandTile({ card }: { card: AdCardData }) {
 
 /* The big pop-up's media area for an AFFILIATE card (a popup-* partner
  * slot rides the house rotation): a text-forward brand panel — never
- * a store photo. */
+ * a store photo. FALLBACK ONLY since the real-art ruling: used when a
+ * partner has no bundled art or the art fails to load. */
 function BrandPanel({ card }: { card: AdCardData }) {
   const { bg, mark } = brandLook(card);
   return (
-    <div className="w-full h-36 grid place-items-center" style={{ background: bg }} aria-label={card.title}>
+    <div className="w-full h-36 grid place-items-center rounded-t-2xl" style={{ background: bg }} aria-label={card.title}>
       <span aria-hidden="true" className="text-white/95 text-[64px] leading-none font-extrabold drop-shadow">
         {mark}
       </span>
@@ -118,8 +142,71 @@ function BrandPanel({ card }: { card: AdCardData }) {
   );
 }
 
+/* The partner mini-card's image rail: the partner's REAL official
+ * logo (bundled local asset — Square's extracted LogoJewel glyph,
+ * Hostinger's official lockup, Venice's official mark art,
+ * Swagbucks' official logo file), full-height at the card's left
+ * edge. Logo-forward per the owner's sharpening (Oct 25 2026):
+ * no letter tiles, no generic art. Any load failure steps back to
+ * the letter tile as an error state only. */
+function BrandArtTile({ card }: { card: AdCardData }) {
+  const art = brandArt(card);
+  const [failed, setFailed] = useState(false);
+  if (!art || failed) return <BrandTile card={card} />;
+  return (
+    <span
+      aria-hidden="true"
+      className="relative block w-[116px] shrink-0 self-stretch overflow-hidden rounded-l-2xl"
+      style={{ background: art.bg }}
+    >
+      <img
+        src={art.src}
+        alt=""
+        loading="lazy"
+        onError={() => setFailed(true)}
+        className={`absolute inset-0 h-full w-full ${art.fit === 'contain' ? 'object-contain p-2.5' : 'object-cover'}`}
+        style={art.pos ? { objectPosition: art.pos } : undefined}
+      />
+    </span>
+  );
+}
+
+/* The big pop-up's affiliate media area with real art (video where the
+ * partner's official creative exists). Fallback: the letter panel. */
+function BrandArtPanel({ card }: { card: AdCardData }) {
+  const art = brandArt(card);
+  const [failed, setFailed] = useState(false);
+  if (!art || failed) return <BrandPanel card={card} />;
+  return (
+    <div className="relative w-full h-36 overflow-hidden rounded-t-2xl" style={{ background: art.bg }} aria-label={card.title}>
+      {art.video ? (
+        <video
+          src={art.video}
+          poster={art.src}
+          autoPlay
+          muted
+          loop
+          playsInline
+          aria-label={card.title}
+          onError={() => setFailed(true)}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      ) : (
+        <img
+          src={art.src}
+          alt={card.title}
+          loading="lazy"
+          onError={() => setFailed(true)}
+          className={`absolute inset-0 h-full w-full ${art.fit === 'contain' ? 'object-contain p-5' : 'object-cover'}`}
+          style={art.pos ? { objectPosition: art.pos } : undefined}
+        />
+      )}
+    </div>
+  );
+}
+
 function CardMedia({ card, tall }: { card: AdCardData; tall?: boolean }) {
-  const cls = `w-full ${tall ? 'h-48' : 'h-36'} object-cover`;
+  const cls = `w-full ${tall ? 'h-48' : 'h-36'} object-cover rounded-t-2xl`;
   if (card.video) {
     return (
       <video
@@ -160,6 +247,9 @@ export const HouseAdPopup: React.FC<{ sessionKey: string }> = ({ sessionKey }) =
   const [index, setIndex] = useState(0);
   const shownRef = useRef(0);
   const timers = useRef<number[]>([]);
+  /* Amendment 5: this pop-up shares ONE slot with PartnerPopup —
+   * it may only appear while holding the slot (lib/popupSlot). */
+  const holdingRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -176,19 +266,36 @@ export const HouseAdPopup: React.FC<{ sessionKey: string }> = ({ sessionKey }) =
       // Open on the NEXT design after the one last session ended on —
       // the lion is one stop in the rotation, never the stuck default.
       setIndex(rotatingStart(f.popups.map((c) => c.id), 'aa-house-ad-last'));
-      const t = window.setTimeout(() => {
+      const attemptShow = () => {
         if (cancelled) return;
-        shownRef.current = 1;
+        if (!popupSlot.tryAcquire('house')) {
+          // The partner pop-up holds the slot (or the quiet gap is
+          // still running) — wait and try again, never stack.
+          timers.current.push(window.setTimeout(attemptShow, POPUP_RETRY_MS));
+          return;
+        }
+        holdingRef.current = true;
+        shownRef.current += 1;
         setVisible(true);
-      }, (ADS_TEST ? 3 : Math.max(0, f.policy.firstDelaySec)) * 1000);
+      };
+      attemptShowRef.current = attemptShow;
+      const t = window.setTimeout(
+        attemptShow,
+        (ADS_TEST ? 3 : Math.max(0, f.policy.firstDelaySec)) * 1000,
+      );
       timers.current.push(t);
     });
     return () => {
       cancelled = true;
       timers.current.forEach((t) => window.clearTimeout(t));
       timers.current = [];
+      if (holdingRef.current) {
+        popupSlot.release('house');
+        holdingRef.current = false;
+      }
     };
   }, [sessionKey]);
+  const attemptShowRef = useRef<(() => void) | null>(null);
 
   const currentCard = feed.popups.length > 0 ? feed.popups[index % feed.popups.length] : undefined;
   useEffect(() => {
@@ -201,11 +308,14 @@ export const HouseAdPopup: React.FC<{ sessionKey: string }> = ({ sessionKey }) =
 
   const dismiss = () => {
     setVisible(false);
+    if (holdingRef.current) {
+      popupSlot.release('house');
+      holdingRef.current = false;
+    }
     if (shownRef.current >= feed.policy.maxPerSession) return;
     const t = window.setTimeout(() => {
-      shownRef.current += 1;
       setIndex((i) => i + 1);
-      setVisible(true);
+      attemptShowRef.current?.();
     }, (ADS_TEST ? 9 : Math.max(1, feed.policy.intervalSec)) * 1000);
     timers.current.push(t);
   };
@@ -215,10 +325,10 @@ export const HouseAdPopup: React.FC<{ sessionKey: string }> = ({ sessionKey }) =
       role="complementary"
       aria-label={card.label}
       data-ad-card={card.id}
-      className="fixed z-40 bottom-[248px] sm:bottom-[148px] inset-x-3 sm:inset-x-auto sm:right-4 sm:w-[330px] rounded-2xl overflow-hidden border border-royal-500/30 bg-obsidian-800/95 backdrop-blur-md shadow-2xl shadow-black/60 animate-fadeIn"
+      className="emoji-box fixed z-40 bottom-[248px] sm:bottom-[148px] inset-x-3 sm:inset-x-auto sm:right-4 sm:w-[330px] rounded-2xl border border-royal-500/30 bg-obsidian-800 animate-fadeIn"
     >
       <div className="relative">
-        {card.kind === 'affiliate' ? <BrandPanel card={card} /> : <CardMedia card={card} tall />}
+        {card.kind === 'affiliate' ? <BrandArtPanel card={card} /> : <CardMedia card={card} tall />}
         <div className="absolute top-2 left-2">
           <LabelChip card={card} />
         </div>
@@ -336,6 +446,7 @@ export const PartnerPopup: React.FC<{ sessionKey: string; isStreaming: boolean }
 
       const retreat = () => {
         visibleRef.current = false;
+        popupSlot.release('partner');
         setVisibleIndex(null);
         if (!silencedRef.current && shownRef.current < maxPerSession) {
           plan(intervalSec, show);
@@ -352,6 +463,12 @@ export const PartnerPopup: React.FC<{ sessionKey: string; isStreaming: boolean }
           plan(STREAM_RETRY_SEC, show);
           return;
         }
+        if (!popupSlot.tryAcquire('partner')) {
+          // Amendment 5: the house pop-up holds the one slot (or the
+          // quiet gap is running) — wait, never stack two pop-ups.
+          plan(POPUP_RETRY_MS / 1000, show);
+          return;
+        }
         shownRef.current += 1;
         visibleRef.current = true;
         setVisibleIndex((startOffsetRef.current + shownRef.current - 1) % f.rail.length);
@@ -365,6 +482,7 @@ export const PartnerPopup: React.FC<{ sessionKey: string; isStreaming: boolean }
       cancelled = true;
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
       timerRef.current = null;
+      popupSlot.release('partner');
     };
   }, [sessionKey]);
 
@@ -387,6 +505,7 @@ export const PartnerPopup: React.FC<{ sessionKey: string; isStreaming: boolean }
   const dismiss = () => {
     silencedRef.current = true;
     visibleRef.current = false;
+    popupSlot.release('partner');
     if (timerRef.current !== null) window.clearTimeout(timerRef.current);
     timerRef.current = null;
     setVisibleIndex(null);
@@ -404,15 +523,15 @@ export const PartnerPopup: React.FC<{ sessionKey: string; isStreaming: boolean }
       data-ad-card={card.id}
       className="fixed z-40 top-[66px] inset-x-3 sm:inset-x-auto sm:left-[312px] sm:w-[344px] animate-fadeIn"
     >
-      <div className="relative rounded-2xl border border-royal-500/30 bg-obsidian-800/95 backdrop-blur-md shadow-2xl shadow-black/50 overflow-hidden">
+      <div className="emoji-box relative rounded-2xl border border-royal-500/30 bg-obsidian-800">
         <a
           href={card.url}
           target="_blank"
           rel="noopener noreferrer sponsored"
-          className="flex items-start gap-2.5 p-2.5 pr-9"
+          className="flex items-stretch"
         >
-          <BrandTile card={card} />
-          <span className="min-w-0 flex-1">
+          <BrandArtTile card={card} />
+          <span className="min-w-0 flex-1 p-2.5 pl-3 pr-9">
             <span className="flex items-center gap-1.5">
               <LabelChip card={card} />
               {card.price && (

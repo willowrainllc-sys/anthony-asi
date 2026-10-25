@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Archive, ArchiveRestore, Check, Pencil, Pin, PinOff, Search, Trash2, X } from 'lucide-react';
 import { Conversation, DEFAULT_PERSONA, PERSONA_PRESETS } from '../types';
+import { apiUrl, authHeaders } from '../lib/api';
 import { TopBar } from './TopBar';
 
 /*
@@ -12,7 +13,7 @@ import { TopBar } from './TopBar';
  * History (grouped recents) and Jobs (work conversations).
  */
 
-export type WorldView = 'characters' | 'domain' | 'burn' | 'stake' | 'api' | 'image' | 'history' | 'jobs' | 'browser' | 'connectors' | 'computer';
+export type WorldView = 'characters' | 'domain' | 'burn' | 'stake' | 'api' | 'image' | 'video' | 'history' | 'jobs' | 'browser' | 'connectors' | 'computer';
 
 interface ShellProps {
   onOpenSidebar: () => void;
@@ -99,7 +100,7 @@ const Steps: React.FC<{ steps: [string, string][] }> = ({ steps }) => (
     {steps.map(([h, p], i) => (
       <div key={i} className="matte-card rounded-[20px] p-4 flex gap-3 items-start">
         <span
-          className="w-[30px] h-[30px] flex-none rounded-full grid place-items-center font-extrabold text-[13px] text-white"
+          className="w-[30px] h-[30px] flex-none rounded-full grid place-items-center font-extrabold text-[13px] text-white brand-grad"
           style={{ background: 'linear-gradient(180deg,#60A5FA,#1D4ED8)', boxShadow: '0 6px 14px rgba(37,99,235,.42)' }}
         >
           {i + 1}
@@ -136,7 +137,7 @@ const CHARACTERS = [
     role: 'Memory & notes persona',
     desc: 'Mira keeps the Vale\u2019s story shelf in the tales \u2014 every chapter in its place, nothing tucked away in secret. She is the face of your visible Memory page.',
     prompt:
-      'You are Anthony Asi acting as Mira, the Archivist \u2014 a general, helpful personal assistant with a special gift for memory, notes, and keeping things organized. You still answer anything the user asks; you never refuse a question just because it is not about notes or records.',
+      'You are Anthony ASI acting as Mira, the Archivist \u2014 a general, helpful personal assistant with a special gift for memory, notes, and keeping things organized. You still answer anything the user asks; you never refuse a question just because it is not about notes or records.',
   },
   {
     initial: 'K',
@@ -147,6 +148,23 @@ const CHARACTERS = [
   },
 ];
 
+/**
+ * Display name for the active persona prompt (PROOF F20): the chat home
+ * shows who you're talking with. Matches the Characters roster first,
+ * then the Settings presets; a hand-written custom persona reads as
+ * "Custom persona". Returns null for the default assistant (no badge
+ * needed — that's plain Anthony ASI).
+ */
+export function personaDisplayName(persona: string): string | null {
+  const p = (persona || '').trim();
+  if (!p || p === DEFAULT_PERSONA.trim()) return null;
+  const c = CHARACTERS.find((x) => x.prompt.trim() === p);
+  if (c) return c.name;
+  const preset = PERSONA_PRESETS.find((x) => x.prompt.trim() === p);
+  if (preset) return preset.name;
+  return 'Custom persona';
+}
+
 export const CharactersScreen: React.FC<
   ShellProps & { currentPersona: string; onSelectPersona: (prompt: string) => void }
 > = ({ currentPersona, onSelectPersona, ...bar }) => (
@@ -154,7 +172,7 @@ export const CharactersScreen: React.FC<
     <Badge>Story world · Fictional roster</Badge>
     <h1 className="text-[32px] font-extrabold text-white mt-3.5 tracking-tight">Characters</h1>
     <p className="text-[#94A3B8] leading-relaxed text-[14.5px] mt-2">
-      The people of the Domain are made up — a story roster for the Anthony Asi world, and the
+      The people of the Domain are made up — a story roster for the Anthony ASI world, and the
       faces of the assistant's personas. Picking one changes the voice of your chat, nothing more.
     </p>
     <div className="grid gap-3 mt-5">
@@ -192,7 +210,7 @@ export const CharactersScreen: React.FC<
               <div className="flex gap-2 mt-3 flex-wrap">
                 <button
                   onClick={() => onSelectPersona(c.prompt)}
-                  className="text-[13.5px] font-bold text-white rounded-full px-4 py-2 cursor-pointer"
+                  className="text-[13.5px] font-bold text-white rounded-full px-4 py-2 cursor-pointer brand-grad"
                   style={{ background: 'linear-gradient(180deg,#3B82F6,#1D4ED8)', boxShadow: '0 8px 20px rgba(37,99,235,.42)' }}
                 >
                   Chat with this persona
@@ -216,7 +234,7 @@ export const DomainScreen: React.FC<ShellProps & { onGo: (v: WorldView) => void 
     <Badge>Story world · Fictional place</Badge>
     <h1 className="text-[32px] font-extrabold text-white mt-3.5 tracking-tight">The Domain</h1>
     <p className="text-[#94A3B8] leading-relaxed text-[14.5px] mt-2">
-      The Domain is the made-up country where the Anthony Asi stories happen — a vale under a
+      The Domain is the made-up country where the Anthony ASI stories happen — a vale under a
       sleeping volcano, told in chapters. It is a setting for tales, not a real place.
     </p>
     <LoreArt />
@@ -241,7 +259,7 @@ export const DomainScreen: React.FC<ShellProps & { onGo: (v: WorldView) => void 
       ))}
     </div>
     <Disclaimer title="Story world only.">
-      The Domain is a fictional setting inside Anthony Asi. Nothing here describes a real place
+      The Domain is a fictional setting inside Anthony ASI. Nothing here describes a real place
       you can visit, join, or take part in outside the stories.
     </Disclaimer>
   </Shell>
@@ -287,7 +305,7 @@ export const BurnScreen: React.FC<ShellProps> = (bar) => (
       </div>
     </div>
     <Disclaimer title="Burn is a place in a story.">
-      This screen tells that story, as part of the fictional Domain inside Anthony Asi. There is
+      This screen tells that story, as part of the fictional Domain inside Anthony ASI. There is
       nothing to buy, sell, send, or do in the real world here — it is setting and tale only.
     </Disclaimer>
   </Shell>
@@ -333,7 +351,7 @@ export const StakeScreen: React.FC<ShellProps> = (bar) => (
       </div>
     </div>
     <Disclaimer title="Stake is a place in a story.">
-      This screen tells that story, as part of the fictional Domain inside Anthony Asi. There is
+      This screen tells that story, as part of the fictional Domain inside Anthony ASI. There is
       nothing to buy, sell, send, or do in the real world here — it is setting and tale only, and
       the tale itself gives nothing back but the road home.
     </Disclaimer>
@@ -346,7 +364,7 @@ export const ApiScreen: React.FC<ShellProps & { onOpenSettings: () => void }> = 
   <Shell testid="view-api" {...bar}>
     <h1 className="text-[32px] font-extrabold text-white tracking-tight">API access</h1>
     <p className="text-[#94A3B8] leading-relaxed text-[14.5px] mt-2">
-      For builders who want Anthony Asi inside their own tools. Access runs through your account —
+      For builders who want Anthony ASI inside their own tools. Access runs through your account —
       this screen explains the shape of it and never displays a secret.
     </p>
     <div className="matte-card rounded-[20px] p-4 mt-5">
@@ -414,20 +432,38 @@ export const ImageScreen: React.FC<
   ShellProps & { generatedImages: string[]; onGenerateImage: (prompt: string) => void; onPreview: (url: string) => void }
 > = ({ generatedImages, onGenerateImage, onPreview, ...bar }) => {
   const [prompt, setPrompt] = useState('');
+  // PROOF F15: an empty prompt used to be a dead click. It now says
+  // exactly what's needed and puts the cursor back in the box.
+  const [promptError, setPromptError] = useState<string | null>(null);
+  const promptRef = useRef<HTMLInputElement>(null);
+  const submitPrompt = () => {
+    const p = prompt.trim();
+    if (!p) {
+      setPromptError('Describe the image first — one sentence is plenty. Try: "a lighthouse in a storm at dusk".');
+      promptRef.current?.focus();
+      return;
+    }
+    setPromptError(null);
+    onGenerateImage(p);
+  };
   return (
     <Shell testid="view-image" {...bar}>
       <h1 className="text-[32px] font-extrabold text-white tracking-tight">Image studio</h1>
       <p className="text-[#94A3B8] leading-relaxed text-[14.5px] mt-2">
-        Describe a scene and Anthony Asi makes the picture — the same image maker from chat, given
+        Describe a scene and Anthony ASI makes the picture — the same image maker from chat, given
         its own room. Made images land here and in the conversation that asked for them.
       </p>
       <div className="flex gap-2.5 mt-4 flex-wrap">
         <div className="flex-1 min-w-[220px] glass-header text-white rounded-full min-h-[50px] flex items-center gap-2.5 px-5">
           <input
+            ref={promptRef}
             value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
+            onChange={(e) => {
+              setPrompt(e.target.value);
+              if (promptError) setPromptError(null);
+            }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && prompt.trim()) onGenerateImage(prompt.trim());
+              if (e.key === 'Enter') submitPrompt();
             }}
             placeholder="Describe the image…"
             aria-label="Image prompt"
@@ -436,14 +472,19 @@ export const ImageScreen: React.FC<
           />
         </div>
         <button
-          onClick={() => prompt.trim() && onGenerateImage(prompt.trim())}
-          className="text-white font-bold text-[13.5px] rounded-full px-4 py-2.5 cursor-pointer"
+          onClick={submitPrompt}
+          className="text-white font-bold text-[13.5px] rounded-full px-4 py-2.5 cursor-pointer brand-grad"
           style={{ background: 'linear-gradient(180deg,#3B82F6,#1D4ED8)', boxShadow: '0 8px 20px rgba(37,99,235,.42)' }}
           data-testid="image-make"
         >
           Make image
         </button>
       </div>
+      {promptError && (
+        <p className="text-sm text-[#FCD34D] mt-3" data-testid="image-prompt-error" role="alert">
+          {promptError}
+        </p>
+      )}
       <p className="text-xs text-[#64748B] mt-3">Each made image counts toward your weekly meter — the count up top always says where you stand.</p>
 
       {generatedImages.length > 0 && (
@@ -467,6 +508,217 @@ export const ImageScreen: React.FC<
 };
 
 /* ---------------- History ---------------- */
+
+export const VideoScreen: React.FC<
+  ShellProps & {
+    generatedVideos: string[];
+    onVideoReady: (url: string) => void;
+    /** Server-reported daily video usage (tier caps), when App has it. */
+    dailyVideoUsage?: { used: number; limit: number | null } | null;
+  }
+> = ({ generatedVideos, onVideoReady, dailyVideoUsage, ...bar }) => {
+  const [prompt, setPrompt] = useState('');
+  const [phase, setPhase] = useState<'idle' | 'working' | 'warming' | 'notice'>('idle');
+  const [note, setNote] = useState('');
+  const [providerNote, setProviderNote] = useState('');
+  const pollRef = useRef<number | null>(null);
+  // PROOF F16: the studio shows today's video count — from the prop
+  // (App's last server report) and from this room's own responses.
+  const [usage, setUsage] = useState<{ used: number; limit: number | null } | null>(null);
+  useEffect(() => {
+    if (dailyVideoUsage) setUsage(dailyVideoUsage);
+  }, [dailyVideoUsage]);
+  const noteUsage = (d: any) => {
+    if (d && typeof d === 'object' && d.usage && typeof d.usage.used === 'number') {
+      setUsage({ used: d.usage.used, limit: d.usage.limit ?? null });
+    }
+  };
+
+  const stopPoll = () => {
+    if (pollRef.current) {
+      window.clearInterval(pollRef.current);
+      pollRef.current = null;
+    }
+  };
+  useEffect(() => stopPoll, []);
+
+  const describeProvider = (d: any) =>
+    d?.providerError
+      ? `${d.providerError.status ?? 'provider'} — ${d.providerError.message ?? ''}`
+      : '';
+
+  const start = async () => {
+    const p = prompt.trim();
+    if (phase === 'working') return;
+    // PROOF F16: an empty prompt used to be a dead click — say what's
+    // needed instead of silently doing nothing.
+    if (!p) {
+      setPhase('notice');
+      setNote('Describe the video first — one sentence is plenty. Try: "rain rolling over a tin roof at dawn".');
+      return;
+    }
+    stopPoll();
+    setPhase('working');
+    setNote('Starting your video…');
+    setProviderNote('');
+    try {
+      const res = await fetch(apiUrl('/api/video/generate'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+        body: JSON.stringify({ prompt: p }),
+      });
+      const data = await res.json().catch(() => ({} as any));
+      noteUsage(data);
+      if (!res.ok) {
+        // 429 daily_limit and 503 usage_unavailable both carry a plain
+        // server message — show it as-is, never invent a success.
+        setPhase('notice');
+        setNote(data.message || data.error || 'Video could not be started.');
+        return;
+      }
+      if (data.status === 'warming_up') {
+        setPhase('warming');
+        setProviderNote(describeProvider(data));
+        return;
+      }
+      if (data.status === 'processing' && data.operationName) {
+        setNote(
+          'Rendering — the video maker is on it. Clips take a minute or two; keep this room open and it lands in the gallery below.'
+        );
+        const opName = String(data.operationName);
+        let tries = 0;
+        pollRef.current = window.setInterval(async () => {
+          tries += 1;
+          try {
+            const r = await fetch(
+              apiUrl(`/api/video/status?name=${encodeURIComponent(opName)}`),
+              { headers: { ...(await authHeaders()) } }
+            );
+            const ct = r.headers.get('content-type') || '';
+            if (ct.includes('video/')) {
+              stopPoll();
+              const blob = await r.blob();
+              onVideoReady(URL.createObjectURL(blob));
+              setPhase('idle');
+              setNote('Your video is ready — it is in the gallery below.');
+              return;
+            }
+            const d = await r.json().catch(() => ({} as any));
+            noteUsage(d);
+            if (d.status === 'processing') {
+              if (tries > 40) {
+                stopPoll();
+                setPhase('notice');
+                setNote(
+                  'Still rendering after several minutes — the job keeps running on the maker\u2019s side. Give it a little longer and try the studio again.'
+                );
+              }
+              return;
+            }
+            stopPoll();
+            if (d.status === 'warming_up') {
+              setPhase('warming');
+              setProviderNote(describeProvider(d));
+            } else {
+              setPhase('notice');
+              setNote(d.providerError?.message || 'The video job did not finish.');
+            }
+          } catch {
+            /* a transient poll failure is not the job's verdict — keep polling */
+          }
+        }, 12000);
+        return;
+      }
+      setPhase('notice');
+      setNote('Unexpected answer from the video maker — nothing was rendered.');
+    } catch (err: any) {
+      setPhase('notice');
+      setNote(err?.message || 'Network trouble reaching the video maker.');
+    }
+  };
+
+  return (
+    <Shell testid="view-video" {...bar}>
+      <h1 className="text-[32px] font-extrabold text-white tracking-tight">Video studio</h1>
+      <p className="text-[#94A3B8] leading-relaxed text-[14.5px] mt-2">
+        Describe a scene and Anthony ASI makes the clip — real video generation, metered the same
+        honest way as chat and images: the free plan makes 1 video a day, Premium makes 10, and the
+        server keeps the count.
+      </p>
+      <div className="flex gap-2.5 mt-4 flex-wrap">
+        <div className="flex-1 min-w-[220px] glass-header text-white rounded-full min-h-[50px] flex items-center gap-2.5 px-5">
+          <input
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void start();
+            }}
+            placeholder="Describe the video…"
+            aria-label="Video prompt"
+            data-testid="video-prompt"
+            className="flex-1 border-0 outline-none bg-transparent text-[15.5px] text-white placeholder-slate-400 min-w-0"
+          />
+        </div>
+        <button
+          onClick={() => void start()}
+          disabled={phase === 'working'}
+          className="text-white font-bold text-[13.5px] rounded-full px-4 py-2.5 cursor-pointer disabled:opacity-60 brand-grad"
+          style={{ background: 'linear-gradient(180deg,#3B82F6,#1D4ED8)', boxShadow: '0 8px 20px rgba(37,99,235,.42)' }}
+          data-testid="video-make"
+        >
+          {phase === 'working' ? 'Making…' : 'Make video'}
+        </button>
+      </div>
+
+      {usage && (
+        <p className="text-xs text-[#94A3B8] mt-3" data-testid="video-daily-count">
+          {usage.limit === null
+            ? `Videos today: ${usage.used} made · owner — no daily cap`
+            : `Videos today: ${usage.used} of ${usage.limit} used · ${Math.max(usage.limit - usage.used, 0)} left`}
+        </p>
+      )}
+
+      {phase === 'working' && (
+        <p className="text-sm text-[#93C5FD] mt-4 animate-pulse">{note}</p>
+      )}
+      {phase === 'notice' && <p className="text-sm text-[#FCD34D] mt-4">{note}</p>}
+      {phase === 'idle' && note && <p className="text-sm text-emerald-300 mt-4">{note}</p>}
+      {phase === 'warming' && (
+        <div className="mt-4 rounded-[20px] border border-amber-300/30 bg-amber-400/10 px-5 py-4">
+          <p className="text-amber-200 font-bold text-[15px]">Video is warming up</p>
+          <p className="text-[#E2E8F0] text-sm leading-relaxed mt-1.5">
+            The studio is wired and your account can ask — the video maker on the provider lane
+            hasn&apos;t opened for this app yet, so no clip could be started. Nothing here is
+            faked in the meantime: the moment the lane opens, this room makes real videos with
+            the same button.
+          </p>
+          {providerNote && (
+            <p className="text-xs font-mono text-[#94A3B8] mt-2.5">Provider said: {providerNote}</p>
+          )}
+        </div>
+      )}
+
+      {generatedVideos.length > 0 && (
+        <>
+          <h3 className="text-white font-bold mt-6" data-testid="video-gallery-heading">
+            {`Your videos this session (${generatedVideos.length})`}
+          </h3>
+          <p className="text-xs text-[#64748B] mt-1">
+            Clips live in this session — download one from its player menu if you want to keep it.
+          </p>
+          <div className="grid grid-cols-1 gap-3 mt-3">
+            {generatedVideos.map((url, i) => (
+              <div key={i} className="rounded-[20px] overflow-hidden border border-white/10 bg-[#070911]">
+                <video src={url} controls className="w-full h-auto" />
+                <p className="px-3 py-2.5 text-xs text-[#94A3B8]">Made video · plays right here</p>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </Shell>
+  );
+};
 
 function groupLabel(ts: number): string {
   const now = new Date();
@@ -571,7 +823,7 @@ export const HistoryScreen: React.FC<
                   <>
                     <button onClick={() => onSelectConversation(c.id)} className="flex-1 min-w-0 text-left cursor-pointer">
                       <span className="block text-[14.5px] font-semibold text-[#F8FAFC] truncate">{c.pinned ? '📌 ' : ''}{c.title || 'Untitled chat'}</span>
-                      <span className="block text-xs text-[#64748B] mt-0.5">{c.messages.length} message{c.messages.length === 1 ? '' : 's'}{c.archived ? ' · Archived' : ''}</span>
+                      <span className="block text-xs text-[#64748B] mt-0.5">{`${c.messages.length} message${c.messages.length === 1 ? '' : 's'}${c.archived ? ' · Archived' : ''}`}</span>
                     </button>
                     {onTogglePin && (
                       <button onClick={() => onTogglePin(c.id)} className="p-2 text-[#94A3B8] hover:text-white cursor-pointer shrink-0" aria-label={c.pinned ? 'Unpin conversation' : 'Pin conversation'} title={c.pinned ? 'Unpin' : 'Pin'} data-testid="history-pin">
@@ -609,25 +861,53 @@ export const HistoryScreen: React.FC<
 
 /* ---------------- Jobs ---------------- */
 
+/**
+ * PROOF F17: a conversation is a Job only when it is actually about
+ * work — an estimate task ran in it, or its title/opening messages talk
+ * about a job (estimate, quote, a trade, a customer). News research,
+ * browser summaries, and everyday chats are NOT jobs and never list
+ * here.
+ */
+const JOB_SIGNALS =
+  /\b(estimate|quote|bid|invoice|job|paint(?:ing|er)?|roof|remodel|repair|install|landscap|concrete|deck|fence|flooring|drywall|plumb|electric|hvac|customer|client|walkthrough|square feet|sq\.?\s?ft|materials|labor|power wash|handyman)\b/i;
+
+export function isJobConversation(
+  c: Conversation,
+  estimateConversationIds?: Set<string>
+): boolean {
+  if (estimateConversationIds?.has(c.id)) return true;
+  const haystack = [
+    c.title || '',
+    ...c.messages.filter((m) => m.role === 'user').slice(0, 3).map((m) => m.content),
+  ].join('\n');
+  return JOB_SIGNALS.test(haystack);
+}
+
 export const JobsScreen: React.FC<
   ShellProps & {
     conversations: Conversation[];
     onOpenJob: (id: string) => void;
     onDraftEstimate: (id: string) => void;
+    /** Tasks, so a conversation with a real estimate run counts as a job. */
+    tasks?: import('../lib/store').TaskItem[];
   }
-> = ({ conversations, onOpenJob, onDraftEstimate, ...bar }) => {
-  const jobs = conversations.filter((c) => c.messages.some((m) => m.role === 'user')).slice(0, 8);
+> = ({ conversations, onOpenJob, onDraftEstimate, tasks, ...bar }) => {
+  const estimateIds = new Set(
+    (tasks || []).filter((t) => t.kind === 'estimate').map((t) => t.conversationId)
+  );
+  const jobs = conversations.filter((c) => isJobConversation(c, estimateIds)).slice(0, 8);
   return (
     <Shell testid="view-jobs" {...bar}>
       <h1 className="text-[32px] font-extrabold text-white tracking-tight">Jobs</h1>
       <p className="text-[#94A3B8] leading-relaxed text-[14.5px] mt-2">
-        A job holds its chats, photos, files, and next steps in one place — job-shaped, not
-        folder-shaped.
+        Only real work lands here — chats about jobs, estimates, and customers. A job holds its
+        chats, photos, files, and next steps in one place.
       </p>
       {jobs.length === 0 && (
-        <div className="matte-card rounded-[20px] p-5 text-sm text-[#94A3B8] leading-relaxed mt-5">
-          No jobs yet. Chats with real work in them pin here as Jobs — start a chat about a job
-          and it will show up on this page.
+        <div className="matte-card rounded-[20px] p-5 text-sm text-[#94A3B8] leading-relaxed mt-5" data-testid="jobs-empty">
+          No jobs yet. Start a chat about a real job — an estimate, a quote, work for a
+          customer — and it will show up on this page. Everyday chats and research stay in
+          History, not here.
         </div>
       )}
       <div className="grid gap-3 mt-5">
@@ -643,7 +923,7 @@ export const JobsScreen: React.FC<
             <div className="flex gap-2 mt-3 flex-wrap">
               <button
                 onClick={() => onOpenJob(c.id)}
-                className="text-[13.5px] font-bold text-white rounded-full px-4 py-2 cursor-pointer"
+                className="text-[13.5px] font-bold text-white rounded-full px-4 py-2 cursor-pointer brand-grad"
                 style={{ background: 'linear-gradient(180deg,#3B82F6,#1D4ED8)', boxShadow: '0 8px 20px rgba(37,99,235,.42)' }}
               >
                 Open job chat

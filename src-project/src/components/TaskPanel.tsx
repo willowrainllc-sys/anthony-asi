@@ -23,6 +23,7 @@ import {
 import type { ArtifactItem, TaskItem, TaskKind } from '../lib/store';
 import { downloadArtifact } from '../lib/store';
 import { MarkdownRenderer } from './MarkdownRenderer';
+import { EmojiObjectButton } from './EmojiObjectButton';
 
 /* ------------------------------------------------------------------ */
 /* Quick actions — tapping one ASSIGNS REAL WORK (creates a task and   */
@@ -132,9 +133,13 @@ export const ArtifactCard: React.FC<{
     <div className="px-3 py-2 bg-obsidian-900/95 border-t border-royal-500/25">
       <div className="flex items-center gap-1.5 min-w-0">
         {artifact.kind === 'image' ? (
-          <ImageIcon size={14} className="text-slate-400 shrink-0" />
+          <img src="/images/emoji/type-image.png" alt="" className="h-[18px] w-[18px] shrink-0 object-contain" />
         ) : (
-          <FileText size={14} className="text-slate-400 shrink-0" />
+          <img
+            src={artifact.kind === 'research' ? '/images/emoji/type-research.png' : artifact.kind === 'estimate' ? '/images/emoji/type-chart.png' : '/images/emoji/type-doc.png'}
+            alt=""
+            className="h-[18px] w-[18px] shrink-0 object-contain"
+          />
         )}
         <span className="text-[11px] text-slate-300 truncate font-medium">{artifact.title}</span>
       </div>
@@ -172,14 +177,18 @@ export const ArtifactCard: React.FC<{
             <span>Delete</span>
           </button>
         )}
-        <button
-          onClick={() => onExpand(artifact)}
-          data-testid="artifact-expand"
-          className="flex-1 px-2 py-1.5 rounded-lg bg-obsidian-800 hover:bg-royal-900/50 border border-white/10 hover:border-royal-400/50 text-[11px] font-medium text-slate-200 flex items-center justify-center gap-1 transition cursor-pointer min-h-[40px]"
-        >
-          <Expand size={12} className="text-royal-400" />
-          <span>Expand</span>
-        </button>
+        {/* The result card's proposed action — opening the result —
+            carries the ▶ START working emoji object (owner, Oct 25
+            2026); it fires the same real expand and flips state. */}
+        <EmojiObjectButton
+          kind="start"
+          compact
+          label="Start"
+          runningLabel="Opening"
+          doneLabel="Opened"
+          testId="artifact-expand"
+          onFire={() => onExpand(artifact)}
+        />
       </div>
     </div>
   </div>
@@ -437,9 +446,13 @@ export const TaskPanelBody: React.FC<{
               title="Expand artifact"
             >
               {a.kind === 'image' ? (
-                <ImageIcon size={16} className="text-royal-400 shrink-0" />
+                <img src="/images/emoji/type-image.png" alt="" className="h-[20px] w-[20px] shrink-0 object-contain" />
               ) : (
-                <FileText size={16} className="text-royal-400 shrink-0" />
+                <img
+                  src={a.kind === 'research' ? '/images/emoji/type-research.png' : a.kind === 'estimate' ? '/images/emoji/type-chart.png' : '/images/emoji/type-doc.png'}
+                  alt=""
+                  className="h-[20px] w-[20px] shrink-0 object-contain"
+                />
               )}
               <span className="text-xs text-slate-200 truncate">{a.title}</span>
             </button>

@@ -52,6 +52,7 @@ import AntAvatar from './AntAvatar';
 import ApprovalCard from './ApprovalCard';
 import { AI_REPORT_REASONS, saveAiReport, type AiReportReason } from '../lib/aiReports';
 import { templateById, INTAKE_OPTIONS, INTAKE_HABITATS, type AntDef, type ApprovalItem, type IntakeOption } from '../lib/ants';
+import { WindowCard } from './WindowCard';
 
 /* ================= Intake chain (Amendment 12 + addendum) =================
  * The creation flowchart: a new Ant speaks first, then asks. The
@@ -321,6 +322,11 @@ interface ChatAreaProps {
   onOpenSidebar: () => void;
   onOpenSettings: () => void;
   onSelectImagePreview: (url: string) => void;
+  /** Obsidian Browser window card: expand into the Browser surface. */
+  onOpenWindow?: (url?: string) => void;
+  /** Self-upload video task (Amendment 4C). */
+  onVideoTask?: (file: File) => void;
+  pendingVideoName?: string | null;
   onGenerateImageDirectly: (prompt: string) => Promise<void>;
   onToggleWebSearch: (enabled: boolean) => void;
   onChangeModel: (modelId: string) => void;
@@ -443,6 +449,9 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   onOpenSidebar,
   onOpenSettings,
   onSelectImagePreview,
+  onOpenWindow,
+  onVideoTask,
+  pendingVideoName,
   onGenerateImageDirectly,
   onToggleWebSearch,
   onChangeModel,
@@ -518,6 +527,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const lastSpokenRef = useRef<string | null>(null);
 
@@ -1061,14 +1071,16 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
             <div className="relative min-h-full">
               <div className="home-backdrop" aria-hidden="true" />
               <div className="relative mx-auto w-full max-w-[700px] px-5 pb-10 pt-5">
-                {/* Real-photo band — the red wood ant, in AA's own colors */}
+                {/* Crew band — the glossy rendered crew wall (house
+                    head art family; no stock insect photography,
+                    owner ruling Oct 25 2026) */}
                 <section className="relative overflow-hidden rounded-3xl" data-testid="home-hero">
                   <img
-                    src="/images/ant-hero.jpg"
-                    alt="A red wood ant, up close"
-                    className="h-[190px] w-full object-cover object-[center_28%] sm:h-[230px]"
+                    src="/images/crew-hero.jpg"
+                    alt="The Anthony ASI ant crew — glossy rendered ant heads in crew colors"
+                    className="h-[190px] w-full object-cover object-[center_30%] sm:h-[230px]"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
                   <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5">
                     <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-royal-300">
                       {dayWord} — {t('home.crewOn')}
@@ -1324,6 +1336,22 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                     </div>
                   )}
 
+                  {message.generatedVideo && (
+                    <div className="mb-3.5" data-testid="generated-video">
+                      <div className="relative rounded-2xl overflow-hidden border border-[#2563EB]/40 max-w-md bg-black">
+                        <video
+                          src={message.generatedVideo}
+                          controls
+                          playsInline
+                          className="max-h-72 w-full"
+                        />
+                        <div className="absolute top-2 right-2 px-2 py-0.5 rounded bg-black/75 text-[10px] font-mono text-[#93C5FD] border border-[#2563EB]/40">
+                          Anthony ASI Video
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
                   <div className="[overflow-wrap:anywhere]">
                     {displayBody ? (
                       <MarkdownRenderer content={displayBody} sources={sources} />
@@ -1356,6 +1384,18 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                         </button>
                       )}
                     </div>
+                  )}
+
+                  {/* Obsidian Browser window card (Amendment 3): a
+                      browser ask IS an action — the window rides in
+                      the stream as the mini laptop; Open full expands
+                      into the Browser surface. */}
+                  {message.windowCard && (
+                    <WindowCard
+                      card={message.windowCard}
+                      t={t}
+                      onOpenFull={(url) => onOpenWindow?.(url)}
+                    />
                   )}
 
                   {/* REAL artifact cards produced by this reply / its task */}
@@ -1744,6 +1784,18 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
             </div>
           )}
           <input ref={fileInputRef} type="file" accept="image/*,.txt,.md,.markdown,.json,.csv,.log,text/*" className="hidden" onChange={handleFileChange} />
+          <input
+            ref={videoInputRef}
+            type="file"
+            accept="video/*"
+            className="hidden"
+            data-testid="video-task-input"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) onVideoTask?.(f);
+              e.target.value = '';
+            }}
+          />
 
           {/* Composer — ONE pill, reunited (owner flip ruling,
               Oct 25 2026): attach (+) · text field · mic · send (↑),
@@ -1765,6 +1817,18 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                 </button>
                 <button
                   onClick={() => {
+                    setAttachMenuOpen(false);
+                    videoInputRef.current?.click();
+                  }}
+                  data-testid="attach-video-task"
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-sm text-[#F8FAFC] hover:bg-white/5 transition-colors cursor-pointer"
+                >
+                  <span aria-hidden="true" className="text-[15px] leading-none">🎬</span>
+                  Video task — upload your video
+                  <span className="text-[11px] text-[#64748B] ml-auto">media</span>
+                </button>
+                <button
+                  onClick={() => {
                     onToggleWebSearch(!settings.webSearch);
                     setAttachMenuOpen(false);
                   }}
@@ -1783,6 +1847,17 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                 </p>
               </div>
             )}
+          {pendingVideoName && (
+            <div
+              data-testid="video-chip"
+              className="mb-2 flex items-center gap-2 rounded-2xl border border-[#2563EB]/40 bg-[#2563EB]/10 px-3.5 py-2.5 text-[13px] font-semibold text-[#DCE7FF]"
+            >
+              <span aria-hidden="true">🎬</span>
+              <span className="min-w-0 truncate">
+                {t('video.attached')}: {pendingVideoName} — {t('video.tellMe')}
+              </span>
+            </div>
+          )}
           <div className="aa-composer rounded-full min-h-[57px] flex items-center gap-1.5 pl-2 pr-2 py-1.5">
             <button
               type="button"

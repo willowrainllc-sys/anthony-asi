@@ -637,6 +637,28 @@ html[data-theme="light"] .home-backdrop {
     radial-gradient(420px 420px at 88% 6%, rgba(59, 130, 246, 0.08), transparent 65%),
     radial-gradient(520px 520px at 78% 88%, rgba(147, 197, 253, 0.2), transparent 70%),
     linear-gradient(180deg, #f7fafd, #edf1f7);
+  /* LIVING BACKGROUND (owner, Oct 25 2026): the soft blue-white
+   * field flows like slow water — gradient pools drift on a long
+   * ease, behind the stream, never over it. */
+  background-size: 150% 150%, 135% 135%, 160% 160%, 100% 100%;
+  animation: asi-flow 26s ease-in-out infinite alternate;
+}
+@keyframes asi-flow {
+  0% { background-position: 10% 0%, 90% 4%, 72% 92%, 0 0; }
+  50% { background-position: 64% 6%, 28% 12%, 90% 68%, 0 0; }
+  100% { background-position: 32% 2%, 76% 0%, 52% 96%, 0 0; }
+}
+.asi-flow-bg {
+  background:
+    radial-gradient(520px 300px at 50% 0%, rgba(37, 99, 235, 0.14), transparent 65%),
+    radial-gradient(420px 420px at 88% 6%, rgba(59, 130, 246, 0.07), transparent 65%),
+    radial-gradient(520px 520px at 78% 88%, rgba(147, 197, 253, 0.18), transparent 70%),
+    linear-gradient(180deg, #f7fafd, #edf1f7);
+  background-size: 150% 150%, 135% 135%, 160% 160%, 100% 100%;
+  animation: asi-flow 26s ease-in-out infinite alternate;
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-backdrop { animation: none; }
 }
 html[data-theme="light"] .hero-scrim {
   background: linear-gradient(180deg, rgba(237, 241, 247, 0), rgba(237, 241, 247, 0.92));
@@ -888,8 +910,45 @@ html[data-theme="light"] .aa-composer {
   margin-top: 3px;
   line-height: 1.5;
 }
+.aa-nameplate-feed {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+.aa-nameplate-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  line-height: 1.75;
+  animation: aa-feedline 0.45s ease both;
+}
+.aa-nameplate-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  flex: none;
+}
+.aa-nameplate-line-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+@keyframes aa-feedline {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .aa-nameplate-wave path { animation: none; }
+  .aa-nameplate-line { animation: none; }
 }
 .aa-nameplate--compact {
   border-radius: 22px;
@@ -920,6 +979,77 @@ html.aa-chat-mounted #so-pill {
   bottom: auto;
   right: 118px;
   z-index: 30;
+}
+/* The dock holds on EVERY app tab (owner fix, Oct 25 2026): the
+   chat-only class left Feed/Library/Goals/Ideas on the pill's old
+   bottom seat, where it sat on the tab row (his Feed screenshot).
+   App sets html.aa-app-mounted for the whole SPA session; the top
+   bar is the pill's only home inside the app. */
+html.aa-app-mounted #so-pill {
+  top: calc(9px + env(safe-area-inset-top, 0px));
+  bottom: auto;
+  right: 118px;
+  z-index: 30;
+}
+@media (max-width: 420px) {
+  html.aa-app-mounted #so-pill {
+    right: 112px;
+    font-size: 0;
+    gap: 0;
+    padding: 10px 12px;
+  }
+  html.aa-app-mounted #so-pill span {
+    font-size: 15px;
+  }
+}
+
+/* GHOST LABELS (owner rule, Oct 25 2026): floating transparent
+   name tags beside working emoji objects — translucent, quiet,
+   honest. Dark-stage form + ink form for light surfaces. */
+.ghost-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 999px;
+  padding: 3px 8px;
+  pointer-events: none;
+  white-space: nowrap;
+  backdrop-filter: blur(2px);
+}
+.ghost-label--ink {
+  color: rgba(13, 21, 38, 0.5);
+  background: rgba(13, 21, 38, 0.045);
+  border-color: rgba(13, 21, 38, 0.1);
+}
+
+/* EMOJI BOX ADS (owner, Oct 25 2026): pop-ups are OBJECTS, not
+   flat web cards — a chunky glossy box: glossed top deck above
+   the face, thick shaded bottom edge, deep object shadow. The
+   partner's real logo / image / video lives INSIDE the box. */
+.emoji-box {
+  position: relative;
+  overflow: visible;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -7px 0 rgba(0, 0, 0, 0.32),
+    0 22px 40px rgba(2, 6, 17, 0.55);
+}
+.emoji-box::before {
+  content: '';
+  position: absolute;
+  top: -11px;
+  left: 12px;
+  right: 12px;
+  height: 15px;
+  border-radius: 10px 10px 3px 3px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0.05));
+  transform: perspective(140px) rotateX(52deg);
+  transform-origin: bottom;
+  pointer-events: none;
 }
 @media (max-width: 420px) {
   html.aa-chat-mounted #so-pill {

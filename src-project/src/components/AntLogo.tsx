@@ -17,10 +17,10 @@ export const AntLogo: React.FC<AntLogoProps> = ({ className = '', size = 27 }) =
     <span
       data-testid="wordmark"
       className={`inline-block select-none whitespace-nowrap leading-none ${className}`}
-      style={{ fontSize: size, fontWeight: 900, letterSpacing: '0.01em', color: '#fff' }}
+      style={{ fontSize: size, fontWeight: 900, letterSpacing: '0.01em', color: 'var(--text)' }}
       aria-label="ANTASi"
     >
-      ANT<span style={{ color: '#60A5FA' }}>ASi</span>
+      ANT<span style={{ color: 'var(--royal-soft)' }}>ASi</span>
     </span>
   );
 };
@@ -28,7 +28,7 @@ export const AntLogo: React.FC<AntLogoProps> = ({ className = '', size = 27 }) =
 /** The mockup's glowing royal-blue 'M' emblem (sidebar / headers / splash). */
 export const MEmblem: React.FC<{ size?: number }> = ({ size = 36 }) => (
   <span
-    className="relative flex items-center justify-center rounded-xl bg-obsidian-950 border border-royal-400/50 shrink-0"
+    className="m-emblem relative flex items-center justify-center rounded-xl bg-obsidian-950 border border-royal-400/50 shrink-0"
     style={{ width: size, height: size, boxShadow: '0 0 18px rgba(37,99,235,0.65)' }}
     aria-hidden="true"
   >
@@ -48,7 +48,7 @@ export const RobotAvatar: React.FC<{ size?: number }> = ({ size = 36 }) => (
     style={{ width: size, height: size }}
     aria-hidden="true"
   >
-    <span className="w-full h-full rounded-full bg-obsidian-950 flex flex-col items-center justify-center relative overflow-hidden">
+    <span className="robot-face w-full h-full rounded-full bg-obsidian-950 flex flex-col items-center justify-center relative overflow-hidden">
       <span
         className="rounded-full bg-royal-950 border border-royal-400/80 flex items-center justify-center shadow-[inset_0_0_6px_#3b82f6]"
         style={{ width: size * 0.66, height: size * 0.38, gap: size * 0.16 }}

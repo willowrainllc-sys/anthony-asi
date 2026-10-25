@@ -14,20 +14,26 @@
  * that can write a Pro record: nothing in this module, the paywall, or
  * any settings screen grants Pro.
  *
- * BILLING HOOKUP (follow-up, not yet wired):
+ * BILLING HOOKUP:
  *   1. Add an `aa_subscriptions` table (user_id PK, plan, status,
  *      current_period_end, stripe_customer_id, stripe_subscription_id)
- *      to supabase-migration.sql, RLS owner-read only.
+ *      to supabase-migration.sql, RLS owner-read only. (Still owed.)
  *   2. Replace `loadSubscriptionRecord` below with a best-effort rest()
  *      read of that table for the signed-in scope (localStorage stays as
  *      a render cache only, exactly like the rest of store.ts sync).
- *   3. The ONLY writer of a Pro record is the Stripe webhook handler
- *      (server-side, signature-verified) updating `aa_subscriptions`.
- *      Client code must never mark a subscription active on its own —
- *      a "successful" checkout redirect is not proof of payment.
- *   4. PaywallModal's Subscribe button is where the Stripe Checkout
- *      session gets created/opened when this lands; until then it shows
- *      an honest "billing isn't connected yet" state and charges nothing.
+ *   3. The ONLY writers of a Pro record are server-side: the Stripe
+ *      webhook handler (signature-verified) on the Checkout-session
+ *      route, and the entitlement reconciler (launch-ops/stripe-bridge)
+ *      on the Payment Link route. Client code must never mark a
+ *      subscription active on its own — a "successful" checkout
+ *      redirect is not proof of payment.
+ *   4. WIRED Oct 25 2026 (Route B): PaywallModal's Subscribe button
+ *      calls POST /api/checkout/premium and follows the returned
+ *      Stripe-hosted URL (Checkout session once the app env key is
+ *      seated; the AA Premium Payment Link until then). On any failure
+ *      it shows the honest not-charged notice. Premium still unlocks
+ *      only when payment AND the course/test gate both stand — paying
+ *      alone parks as paid_unactivated (tiers doctrine).
  */
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { GUEST_SCOPE } from './store';

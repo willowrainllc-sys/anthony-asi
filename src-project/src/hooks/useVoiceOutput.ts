@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { AppSettings } from '../types';
-import { apiUrl } from '../lib/api';
+import { apiUrl, authHeaders } from '../lib/api';
 
 export function useVoiceOutput(settings: AppSettings) {
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
@@ -56,7 +56,7 @@ export function useVoiceOutput(settings: AppSettings) {
         try {
           const res = await fetch(apiUrl('/api/tts'), {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
             body: JSON.stringify({
               text: cleanedText,
               voice: settings.ttsVoice || 'Puck',
