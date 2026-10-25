@@ -98,7 +98,7 @@ export function agencySpecArtifact(): ArtifactItem {
       'Hero: CREATE BEYOND headline, Explore Work + Live Demo actions, velocity',
       'and metrics bento cards, +98.4% engagement stat card.',
       '',
-      'Produced by Anthony Asi — download is the real spec text, not a demo.',
+      'Produced by Anthony ASI — download is the real spec text, not a demo.',
     ].join('\n'),
   };
 }
@@ -129,7 +129,7 @@ export const ArtifactCard: React.FC<{
         </p>
       </div>
     )}
-    <div className="px-3 py-2 bg-obsidian-900/95 border-t border-royal-500/25 flex items-center justify-between gap-2">
+    <div className="px-3 py-2 bg-obsidian-900/95 border-t border-royal-500/25">
       <div className="flex items-center gap-1.5 min-w-0">
         {artifact.kind === 'image' ? (
           <ImageIcon size={14} className="text-slate-400 shrink-0" />
@@ -138,11 +138,15 @@ export const ArtifactCard: React.FC<{
         )}
         <span className="text-[11px] text-slate-300 truncate font-medium">{artifact.title}</span>
       </div>
-      <div className="flex items-center gap-1.5 shrink-0">
+      {/* Action row (owner ruling, Oct 25 2026): four equal, fully
+          visible 40px targets on their own row — the old shared row
+          overflowed the card and clipped Delete out of reach. Delete
+          is ONE direct tap: no confirm dialog, no rename detour. */}
+      <div className="mt-2 flex items-stretch gap-1.5">
         <button
           onClick={() => downloadArtifact(artifact)}
           data-testid="artifact-download"
-          className="px-2.5 py-1 rounded-lg bg-obsidian-800 hover:bg-royal-900/50 border border-white/10 hover:border-royal-400/50 text-[10px] font-medium text-slate-200 flex items-center gap-1 transition cursor-pointer min-h-[28px]"
+          className="flex-1 px-2 py-1.5 rounded-lg bg-obsidian-800 hover:bg-royal-900/50 border border-white/10 hover:border-royal-400/50 text-[11px] font-medium text-slate-200 flex items-center justify-center gap-1 transition cursor-pointer min-h-[40px]"
         >
           <Download size={12} className="text-royal-400" />
           <span>Download</span>
@@ -151,7 +155,7 @@ export const ArtifactCard: React.FC<{
           <button
             onClick={() => { const t = prompt('Rename artifact', artifact.title); if (t) onRenameArtifact(artifact.id, t); }}
             data-testid="artifact-rename"
-            className="px-2 py-1 rounded-lg bg-obsidian-800 hover:bg-royal-900/50 border border-white/10 hover:border-royal-400/50 text-[10px] font-medium text-slate-200 flex items-center gap-1 transition cursor-pointer min-h-[28px]"
+            className="flex-1 px-2 py-1.5 rounded-lg bg-obsidian-800 hover:bg-royal-900/50 border border-white/10 hover:border-royal-400/50 text-[11px] font-medium text-slate-200 flex items-center justify-center gap-1 transition cursor-pointer min-h-[40px]"
           >
             <Pencil size={11} className="text-royal-400" />
             <span>Rename</span>
@@ -159,9 +163,10 @@ export const ArtifactCard: React.FC<{
         )}
         {onDeleteArtifact && (
           <button
-            onClick={() => { if (confirm('Delete this artifact?')) onDeleteArtifact(artifact.id); }}
+            onClick={() => onDeleteArtifact(artifact.id)}
             data-testid="artifact-delete"
-            className="px-2 py-1 rounded-lg bg-obsidian-800 hover:bg-red-900/40 border border-white/10 hover:border-red-400/50 text-[10px] font-medium text-slate-200 flex items-center gap-1 transition cursor-pointer min-h-[28px]"
+            aria-label={`Delete ${artifact.title}`}
+            className="flex-1 px-2 py-1.5 rounded-lg bg-obsidian-800 hover:bg-red-900/40 border border-white/10 hover:border-red-400/50 text-[11px] font-semibold text-red-200 flex items-center justify-center gap-1 transition cursor-pointer min-h-[40px]"
           >
             <Trash2 size={11} className="text-red-300" />
             <span>Delete</span>
@@ -170,7 +175,7 @@ export const ArtifactCard: React.FC<{
         <button
           onClick={() => onExpand(artifact)}
           data-testid="artifact-expand"
-          className="px-2.5 py-1 rounded-lg bg-obsidian-800 hover:bg-royal-900/50 border border-white/10 hover:border-royal-400/50 text-[10px] font-medium text-slate-200 flex items-center gap-1 transition cursor-pointer min-h-[28px]"
+          className="flex-1 px-2 py-1.5 rounded-lg bg-obsidian-800 hover:bg-royal-900/50 border border-white/10 hover:border-royal-400/50 text-[11px] font-medium text-slate-200 flex items-center justify-center gap-1 transition cursor-pointer min-h-[40px]"
         >
           <Expand size={12} className="text-royal-400" />
           <span>Expand</span>
@@ -220,7 +225,7 @@ export const ArtifactViewer: React.FC<{
             )}
             {onDeleteArtifact && (
               <button
-                onClick={() => { if (confirm('Delete this artifact?')) { onDeleteArtifact(artifact.id); } }}
+                onClick={() => onDeleteArtifact(artifact.id)}
                 className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-red-900/40 text-xs font-semibold text-red-200 flex items-center gap-1.5 cursor-pointer min-h-[32px]"
                 data-testid="viewer-delete"
               >
@@ -305,10 +310,11 @@ export const TaskPanelBody: React.FC<{
   onRenameArtifact?: (id: string, title: string) => void;
   onDeleteArtifact?: (id: string) => void;
 }> = ({ tasks, artifacts, onQuickAction, onExpandArtifact, onOpenConversation, onCancelTask, onRetryTask, onDeleteTask, onRenameArtifact, onDeleteArtifact }) => {
-  const [filter, setFilter] = useState<'all' | 'running' | 'completed' | 'failed'>('all');
+  // PROOF F18: cancelled is its own state — a task the user stopped
+  // is not a failure and never counts or lists under "Failed".
+  const [filter, setFilter] = useState<'all' | 'running' | 'completed' | 'failed' | 'cancelled'>('all');
   const filteredTasks = tasks.filter((t) => {
     if (filter === 'all') return true;
-    if (filter === 'failed') return t.status === 'failed' || t.status === 'cancelled';
     return t.status === filter;
   });
   const visibleTasks = filteredTasks.slice(0, 20);
@@ -317,8 +323,16 @@ export const TaskPanelBody: React.FC<{
     all: tasks.length,
     running: tasks.filter((t) => t.status === 'running').length,
     completed: tasks.filter((t) => t.status === 'completed').length,
-    failed: tasks.filter((t) => t.status === 'failed' || t.status === 'cancelled').length,
+    failed: tasks.filter((t) => t.status === 'failed').length,
+    cancelled: tasks.filter((t) => t.status === 'cancelled').length,
   };
+  const FILTER_LABELS = {
+    all: 'All',
+    running: 'Running',
+    completed: 'Done',
+    failed: 'Failed',
+    cancelled: 'Cancelled',
+  } as const;
   return (
     <div className="space-y-5">
       <div className="glass-panel rounded-2xl p-4 space-y-2 border border-royal-500/30">
@@ -329,7 +343,7 @@ export const TaskPanelBody: React.FC<{
           <span className="text-[10px] font-mono text-royal-400">LIVE</span>
         </div>
         <div className="flex gap-1.5 flex-wrap" data-testid="task-filters" role="tablist" aria-label="Filter tasks">
-          {(['all', 'running', 'completed', 'failed'] as const).map((f) => (
+          {(['all', 'running', 'completed', 'failed', 'cancelled'] as const).map((f) => (
             <button
               key={f}
               role="tab"
@@ -342,7 +356,7 @@ export const TaskPanelBody: React.FC<{
                   : 'text-slate-400 border-white/10 hover:text-white'
               }`}
             >
-              {f === 'all' ? 'All' : f === 'running' ? 'Running' : f === 'completed' ? 'Done' : 'Failed'} ({counts[f]})
+              {`${FILTER_LABELS[f]} (${counts[f]})`}
             </button>
           ))}
         </div>
@@ -353,7 +367,7 @@ export const TaskPanelBody: React.FC<{
             </p>
           )}
           {tasks.length > 0 && visibleTasks.length === 0 && (
-            <p className="text-xs text-slate-500">No {filter} tasks. Try another filter.</p>
+            <p className="text-xs text-slate-500">{`No ${FILTER_LABELS[filter].toLowerCase()} tasks. Try another filter.`}</p>
           )}
           {visibleTasks.map((t) => (
             <div key={t.id} className="rounded-lg hover:bg-white/5 px-1 -mx-1" data-testid="task-row-wrap">
@@ -449,7 +463,7 @@ export const TaskPanelBody: React.FC<{
               </button>
               {onDeleteArtifact && (
                 <button
-                  onClick={() => { if (confirm('Delete this artifact?')) onDeleteArtifact(a.id); }}
+                  onClick={() => onDeleteArtifact(a.id)}
                   className="p-1.5 rounded-lg text-slate-400 hover:text-red-300 hover:bg-red-900/30 cursor-pointer"
                   aria-label={`Delete ${a.title}`}
                   data-testid="resource-delete"

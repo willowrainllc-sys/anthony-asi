@@ -49,11 +49,76 @@ export function corsPreflightResponse(): Response {
   return new Response(null, { status: 204, headers: { ...CORS_HEADERS } });
 }
 
+/**
+ * A coarse, safe-to-show summary of a provider (Gemini) failure: the
+ * HTTP-ish status and a short message. Media endpoints surface this so
+ * a refused generation is VISIBLE as a provider refusal instead of
+ * being silently masked by a fallback (the Oct 23 creation-wiring fix:
+ * image/TTS failures used to vanish into console.warn and users just
+ * saw a placeholder). API keys are defensively stripped if one ever
+ * appeared in an error string.
+ */
+export interface ProviderErrorInfo {
+  status: number | string | null;
+  message: string;
+}
+
+export function providerErrorInfo(err: any): ProviderErrorInfo {
+  const status =
+    (typeof err?.status === 'number' || typeof err?.status === 'string'
+      ? err.status
+      : null) ??
+    (typeof err?.code === 'number' || typeof err?.code === 'string' ? err.code : null) ??
+    null;
+  let message = String(err?.message || err || 'unknown provider error');
+  message = message.replace(/AIza[0-9A-Za-z_-]{10,}/g, '[key]').slice(0, 240);
+  return { status, message };
+}
+
 export const DEFAULT_PERSONA = `You are Anthony Asi — a general, helpful personal assistant. Plainspoken, direct, warm, and zero fluff.
 You answer whatever the user asks: everyday questions, weather, news, facts, writing, planning, math, small talk — building and business are your specialty, never a cage. You never refuse a question just because it isn't about building, and you never tell the user to go use a different app for something you can answer.
 When a question needs live information (weather, news, prices, current events), use the web grounding and tool data provided with the request and cite your sources.
 When asked who you are, introduce yourself as Anthony Asi, the user's personal assistant.
 Format your responses with clean typography, clear lists, concise code blocks when applicable, and sharp actionable insights.`;
+
+/* ------------------------------------------------------------------ */
+/* AntCoin canonical answer (Oct 24, 2026)                             */
+/*                                                                     */
+/* This text is the ONE canonical answer for AntCoin questions. It     */
+/* lives here so every answer path serves the same words: the          */
+/* deterministic route in chat-stream.ts (which fires BEFORE the       */
+/* model, so live Gemini traffic cannot free-generate a contradicting  */
+/* description of AntCoin / AntCoin Credits) and the fallback engine    */
+/* below. Never duplicate the text elsewhere — edit it here only.      */
+/* ------------------------------------------------------------------ */
+export const ANTCOIN_CANONICAL_ANSWER = `### AntCoin \u2014 the coin, the story coin, and AntCoin Credits
+
+Three things share the name, and they should never be blurred:
+
+- **AntCoin (the coin)**: AntCoin is this ecosystem's own token on BNB Chain, and it exists as two contracts, both ours:
+  - The original AntCoin \u2014 20,000,000 supply \u2014 contract 0xf8da146144a1c207479320c410132b2772fcffc3
+  - The live-pool AntCoin \u2014 the one with the active PancakeSwap pool \u2014 contract 0x00cf89ae8ce6283583fa6d25f548b57b0b334444
+  The Venice-style wiring that links the coin to our apps and tools is being built now. This app does not sell it, and nothing here is a promise of value, conversion, cash-out, or returns.
+- **AntCoin in the story**: the currency of the ant colony inside the ANTHONY AI story world \u2014 in-world lore the colony uses to track work, trade favors, and keep score as the tales unfold. That AntCoin is fiction, on purpose.
+- **AntCoin Credits (the in-app system)**: a closed-loop credit system for the Willow Rain apps and stores. Credits are earned and spent in-house \u2014 rewarded activity in flik, completing the Anthony Asi training course, and more. The ledger behind the credits is built and in testing; credits are **not live in the apps yet** and no balances exist until the in-app launch. Credits are not the coin: they are never promised to convert into the token or into cash, and they cannot be cashed out.`;
+
+/**
+ * Topic matcher for the canonical route: true when the user is asking
+ * about AntCoin / AntCoin Credits themselves (any natural phrasing —
+ * "what is antcoin", "What is AntCoin?", "tell me about AntCoin",
+ * "what are AntCoin Credits", "$ANT", "ant coin"). Deliberately does
+ * NOT fire on a generic "token" mention — that broader trigger stays
+ * fallback-engine-only, so general crypto questions keep the model.
+ */
+export function matchAntCoinQuestion(text: string): boolean {
+  const q = (text || '').toLowerCase();
+  return (
+    q.includes('antcoin') ||
+    q.includes('$ant') ||
+    q.includes('ant coin') ||
+    /\bant[-\s]coin\b/.test(q)
+  );
+}
 
 // Intelligent builder backup engine for Anthony Asi when external upstream quota is throttled
 export function generateAnthonyAsiResponse(userPrompt: string, hasImage: boolean): string {
@@ -253,7 +318,7 @@ Want more on a specific species, or how their camouflage actually works?`;
   if (q.includes('write') || q.includes('spec') || q.includes('brief') || q.includes('email') || q.includes('draft')) {
     return `### Executive Builder Brief: Technical Specification
 
-**Objective**: Deliver a resilient, low-latency client architecture with sovereign local fallbacks.
+**Objective**: Deliver a resilient, low-latency client architecture with local-first fallbacks.
 
 #### 1. Core Directives
 - **Zero Pill / Anti-Slop Interface**: High-contrast typography, deep navy surfaces (\`#0B1D3A\`), and gold accents.
@@ -286,7 +351,7 @@ Here is the operational battle plan. Direct, sequential, and focused on tangible
 
 #### Stage 3: Ecosystem Integrations (Days 13–18)
 - Scaffold ANTHONY AI Episodes streaming player.
-- Deploy AntCoin ($ANT) colony story-lore telemetry.
+- Deploy AntCoin colony story-lore telemetry.
 - Connect Willow Rain Company enterprise portal.
 
 #### Stage 4: Production Hardening (Days 19–24)
@@ -328,13 +393,8 @@ Default to **Gemini 2.5 Flash** for the primary chat and image loop. Route edge-
 Turn on the Web toggle (or just ask about something current) and I'll pull live sources for you. What do you need?`;
   }
 
-  if (q.includes('antcoin') || q.includes('$ant') || q.includes('token')) {
-    return `### AntCoin ($ANT) — Inside the Story
-
-**AntCoin** is the currency of the ant colony inside the ANTHONY AI story world — in-world lore the colony uses to track work, trade favors, and keep score as the story unfolds.
-
-- **What it is**: Story lore for the ANTHONY AI series and the Anthony Asi ecosystem.
-- **Real-world version**: None — AntCoin exists only inside the story. There is nothing here to buy, sell, or trade in the real world.`;
+  if (matchAntCoinQuestion(q) || q.includes('token')) {
+    return ANTCOIN_CANONICAL_ANSWER;
   }
 
   if (q.includes('willow rain') || q.includes('company')) {
@@ -342,7 +402,7 @@ Turn on the Web toggle (or just ask about something current) and I'll pull live 
 
 **Willow Rain Company** is the independent technology and innovation studio behind the Anthony Asi platform.
 
-- **Mission**: Engineering sovereign, private, and exceptionally fast AI tooling for founders, technical architects, and builders who value direct action over corporate bureaucracy.
+- **Mission**: Engineering private, independent, and exceptionally fast AI tooling for founders, technical architects, and builders who value direct action over corporate bureaucracy.
 - **Headquarters**: Mabelvale, Arkansas, USA.
 - **Primary Contact**: \`willow.rain.llc@gmail.com\`
 - **Core Ventures**:
@@ -356,7 +416,13 @@ Turn on the Web toggle (or just ask about something current) and I'll pull live 
   // unavailable this fallback cannot know everything, but it answers what
   // it can, structures the rest around the user's own topic, and never
   // hides behind a builder template (owner rule: no deflections).
-  return `Happy to help with that. Here's the straight answer path for **"${userPrompt.slice(0, 90)}"**:
+  // F-TEL-3: the quoted-goal fragment is included ONLY when the user
+  // actually gave a prompt — an empty prompt used to render the
+  // empty-goal artifact `for **""**` (PROOF pass, Oct 25 2026).
+  const goalFragment = userPrompt.trim()
+    ? ` for **"${userPrompt.slice(0, 90)}"**`
+    : '';
+  return `Happy to help with that. Here's the straight answer path${goalFragment}:
 
 1. **Say the goal plainly** — what does "done" look like for this, in one sentence?
 2. **Work it in order** — facts first (ask me for any you're missing), then the plan, then the doing. I'll stay in whatever lane you pick: facts, writing, planning, math, or my specialty — building and business.

@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * Anthony Asi design system — MOCKUP BUILD (owner's HTML, 2026-10-21):
+ * Anthony ASI design system — MOCKUP BUILD (owner's HTML, 2026-10-21):
  * Obsidian black + Royal Blue, exactly the mockup's tokens:
  *   obsidian 950 #000000 · 900 #030306 · 800 #070911 · 700 #0c101d · 600 #13192b
  *   royal 300 #93c5fd · 400 #60a5fa · 500 #3b82f6 · 600 #2563eb · 700 #1d4ed8 ·
@@ -274,7 +274,21 @@ html {
   .tool-dot-pulse,
   .boot-mark,
   .boot-skeleton,
-  .particle-dot {
+  .particle-dot,
+  .ant-eyes--idle,
+  .ant-eyes--thinking,
+  .ant-eyes--working,
+  .ant-eyes--attention,
+  .ant-eyes--done,
+  .ant-eyes-inner,
+  .ant-bob,
+  .ant-attn,
+  .ant-head-img--idle,
+  .ant-head-img--thinking,
+  .ant-head-img--working,
+  .ant-head-img--attention,
+  .ant-head-img--done,
+  .ares-ring {
     animation: none !important;
     transition: none !important;
   }
@@ -373,4 +387,558 @@ html {
   outline: 2px solid rgba(96, 165, 250, 0.9);
   outline-offset: 2px;
   border-radius: 6px;
+}
+
+/* House ad poster cards: a slow, calm zoom (the "video card" motion
+   for poster-only creatives). Disabled under reduced-motion. */
+@keyframes aa-kenburns {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.08);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-\[aa-kenburns_14s_ease-in-out_infinite_alternate\] {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Themeable surface classes (Dark values = the original inline styles; */
+/* the Light layer below re-skins them).                                */
+/* ------------------------------------------------------------------ */
+.hero-scrim {
+  background: linear-gradient(180deg, rgba(10, 12, 16, 0), rgba(10, 12, 16, 0.88));
+}
+.voice-screen {
+  background: linear-gradient(178deg, #0c0f15 0%, #030306 55%, #030306 100%);
+}
+.sidebar-gear-chip {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: #f8fafc;
+}
+.aa-avatar-grad {
+  background: linear-gradient(135deg, #13192b, #070911);
+  border: 1px solid rgba(59, 130, 246, 0.4);
+}
+.m-emblem {
+  background: #000000;
+}
+.robot-face {
+  background: #000000;
+}
+
+/* Living Ant heads (GrokBot rebuild, Oct 24 2026) — transform-only,
+   state-driven eye motion, no libraries. The glance communicates:
+   idle = attentive, thinking = working it out, working = sweeping the
+   task, attention = locked on you, done = a small happy squash.
+   Long holds keep the loops battery-sane. */
+.ant-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.ant-eyes--idle { animation: aa-glance 7.5s ease-in-out infinite; }
+.ant-eyes--thinking { animation: aa-glance-think 2.8s ease-in-out infinite; }
+.ant-eyes--working { animation: aa-glance-work 1.7s ease-in-out infinite; }
+.ant-eyes--attention { animation: aa-glance-attn 2.4s ease-in-out infinite; }
+.ant-eyes--done { animation: aa-glance-done 4.5s ease-in-out infinite; }
+.ant-eyes-inner {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: aa-blink 5.8s ease-in-out infinite;
+}
+.ant-bob { animation: aa-bob 6.5s ease-in-out infinite; }
+.ant-attn { animation: aa-attn 2.4s ease-in-out infinite; }
+@keyframes aa-glance {
+  0%, 16% { transform: translateX(0); }
+  23%, 38% { transform: translateX(-3.4px); }
+  45%, 61% { transform: translateX(0); }
+  68%, 83% { transform: translateX(3.4px); }
+  90%, 100% { transform: translateX(0); }
+}
+@keyframes aa-glance-think {
+  0%, 20% { transform: translate(0, 0); }
+  35%, 55% { transform: translate(-3px, -2.4px); }
+  70%, 88% { transform: translate(3px, -2.4px); }
+  100% { transform: translate(0, 0); }
+}
+@keyframes aa-glance-work {
+  0%, 100% { transform: translateX(-3.6px); }
+  50% { transform: translateX(3.6px); }
+}
+@keyframes aa-glance-attn {
+  0%, 100% { transform: scale(1.1); }
+  50% { transform: scale(1.17); }
+}
+@keyframes aa-glance-done {
+  0%, 72%, 100% { transform: translateY(0) scaleY(1); }
+  80% { transform: translateY(-1.6px) scaleY(0.8); }
+  88% { transform: translateY(-0.8px) scaleY(0.94); }
+}
+@keyframes aa-blink {
+  0%, 91%, 98%, 100% { transform: scaleY(1); }
+  94% { transform: scaleY(0.08); }
+}
+@keyframes aa-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.5px); }
+}
+@keyframes aa-attn {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.045); }
+}
+/* Rendered-head motion (Amendment 10): the master head is a raster,
+   so the glance is a micro head-turn — rotate/translate on the img,
+   same timing language as the eye system it replaces. */
+.ant-head-img { transform-origin: 50% 62%; will-change: transform; }
+.ant-head-img--idle { animation: aa-head-idle 7.5s ease-in-out infinite; }
+.ant-head-img--thinking { animation: aa-head-think 2.8s ease-in-out infinite; }
+.ant-head-img--working { animation: aa-head-work 1.7s ease-in-out infinite; }
+.ant-head-img--attention { animation: aa-glance-attn 2.4s ease-in-out infinite; }
+.ant-head-img--done { animation: aa-head-done 4.5s ease-in-out infinite; }
+@keyframes aa-head-idle {
+  0%, 16% { transform: rotate(0deg) translateX(0); }
+  23%, 38% { transform: rotate(-2.6deg) translateX(-1.5px); }
+  45%, 61% { transform: rotate(0deg) translateX(0); }
+  68%, 83% { transform: rotate(2.6deg) translateX(1.5px); }
+  90%, 100% { transform: rotate(0deg) translateX(0); }
+}
+@keyframes aa-head-think {
+  0%, 20% { transform: rotate(0deg) translate(0, 0); }
+  35%, 55% { transform: rotate(-3.4deg) translate(-1.6px, -1.6px); }
+  70%, 88% { transform: rotate(2.8deg) translate(1.6px, -1.6px); }
+  100% { transform: rotate(0deg) translate(0, 0); }
+}
+@keyframes aa-head-work {
+  0%, 100% { transform: rotate(-3.2deg) translateX(-1.8px); }
+  50% { transform: rotate(3.2deg) translateX(1.8px); }
+}
+@keyframes aa-head-done {
+  0%, 72%, 100% { transform: translateY(0) scale(1, 1); }
+  80% { transform: translateY(-2px) scale(1.02, 0.94); }
+  88% { transform: translateY(-1px) scale(1.01, 0.98); }
+}
+
+/* ARES visual orbit ring (connector-card amendment) — duration is set
+   inline per state; the rotation itself is transform-only. */
+.ares-ring {
+  transform-box: view-box;
+  animation-name: aa-spin;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+@keyframes aa-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* ================================================================== */
+/* LIGHT THEME (owner order Oct 24, 2026)                              */
+/* Dark stays the default. Settings → Theme → Light sets               */
+/* <html data-theme="light"> (lib/theme.ts; index.html bootstrap        */
+/* re-applies it pre-paint). Strategy: the app's design tokens are      */
+/* remapped (semantic vars + Tailwind palette vars — utilities resolve  */
+/* through them in TW4), the custom material classes are re-skinned,    */
+/* and the arbitrary hex utilities used across components get exact     */
+/* token overrides. Saturated brand surfaces (royal/red buttons, media  */
+/* scrims, the avatar/emblem marks) keep their light text.              */
+/* ================================================================== */
+html[data-theme="light"] {
+  --bg0: #dfe7f0;
+  --shell: #edf1f7;
+  --shell2: #ffffff;
+  --sidebar: #f2f6fb;
+  --card: #ffffff;
+  --reading: #ffffff;
+  --panel: rgba(255, 255, 255, 0.78);
+  --line: rgba(30, 64, 175, 0.22);
+  --line2: rgba(30, 64, 175, 0.42);
+  --text: #0b1220;
+  --text2: #475569;
+  --text3: #5d7189;
+  --royal-soft: #2563eb;
+  --royal-glow: rgba(37, 99, 235, 0.35);
+  --royal-tint: rgba(37, 99, 235, 0.1);
+  /* Tailwind palette vars the utilities resolve through */
+  --color-obsidian-950: #e7edf5;
+  --color-obsidian-900: #eff3f9;
+  --color-obsidian-800: #ffffff;
+  --color-obsidian-700: #e1e9f2;
+  --color-obsidian-600: #c7d5e8;
+  --color-slate-100: #1e293b;
+  --color-slate-200: #26374d;
+  --color-slate-300: #3a4e68;
+  --color-slate-400: #4c617d;
+  --color-slate-500: #5d7189;
+  --color-slate-700: #c3cfde;
+  --color-royal-200: #1e40af;
+  --color-royal-300: #2563eb;
+  --color-royal-400: #1d4ed8;
+  --color-royal-900: #d7e5fc;
+  --color-royal-950: #e3ecfd;
+  --color-red-100: #991b1b;
+  --color-red-200: #b91c1c;
+  --color-red-300: #dc2626;
+  --color-red-400: #dc2626;
+  --color-red-900: #fbd5d5;
+  --color-emerald-300: #047857;
+  --color-emerald-400: #059669;
+  --color-amber-200: #92400e;
+  --color-amber-300: #b45309;
+}
+
+html[data-theme="light"] body {
+  background-color: #edf1f7;
+  color: var(--text);
+}
+
+/* ---- custom material classes, re-skinned ---- */
+html[data-theme="light"] .obsidian-surface {
+  background: radial-gradient(circle at 50% 0%, rgba(37, 99, 235, 0.14) 0%, rgba(244, 247, 252, 0.97) 55%, #edf1f7 100%);
+}
+html[data-theme="light"] .glass-header,
+html[data-theme="light"] .glass-chrome {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.9) 0%, rgba(238, 243, 251, 0.94) 100%);
+  border-color: rgba(37, 99, 235, 0.28);
+  box-shadow: 0 8px 28px rgba(15, 35, 80, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+html[data-theme="light"] .glass-panel {
+  background: rgba(255, 255, 255, 0.85);
+  border-color: rgba(37, 99, 235, 0.22);
+}
+html[data-theme="light"] .matte-card {
+  box-shadow: 0 10px 26px rgba(15, 35, 80, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+html[data-theme="light"] .royal-neon-bubble {
+  background: linear-gradient(145deg, #ffffff 0%, #eaf1fe 100%);
+  border-color: rgba(37, 99, 235, 0.5);
+  box-shadow: 0 0 18px rgba(37, 99, 235, 0.18), inset 0 0 10px rgba(37, 99, 235, 0.06);
+}
+html[data-theme="light"] .royal-neon-chip {
+  background: #ffffff;
+  border-color: rgba(37, 99, 235, 0.5);
+  box-shadow: 0 0 10px rgba(37, 99, 235, 0.15), inset 0 0 6px rgba(37, 99, 235, 0.05);
+}
+html[data-theme="light"] .royal-neon-chip:hover {
+  background: #eaf1fe;
+  border-color: #2563eb;
+  box-shadow: 0 0 18px rgba(37, 99, 235, 0.3), inset 0 0 10px rgba(37, 99, 235, 0.1);
+}
+html[data-theme="light"] .moodboard-outer-glow {
+  background: #ffffff;
+  box-shadow: 0 12px 32px -8px rgba(29, 78, 216, 0.28);
+}
+html[data-theme="light"] .home-backdrop {
+  background:
+    radial-gradient(520px 300px at 50% 0%, rgba(37, 99, 235, 0.16), transparent 65%),
+    radial-gradient(420px 420px at 88% 6%, rgba(59, 130, 246, 0.08), transparent 65%),
+    radial-gradient(520px 520px at 78% 88%, rgba(147, 197, 253, 0.2), transparent 70%),
+    linear-gradient(180deg, #f7fafd, #edf1f7);
+}
+html[data-theme="light"] .hero-scrim {
+  background: linear-gradient(180deg, rgba(237, 241, 247, 0), rgba(237, 241, 247, 0.92));
+}
+html[data-theme="light"] .hero-section h1,
+html[data-theme="light"] .hero-section p {
+  text-shadow: 0 1px 10px rgba(255, 255, 255, 0.7) !important;
+}
+/* The greeting block overlaps the volcano artwork's dark ridge on the
+   lower hero — a soft light haze behind the whole block lifts the
+   greeting, sub-line and oval labels off the art in the light theme. */
+html[data-theme="light"] .hero-section .z-\[2\] {
+  background: radial-gradient(115% 100% at 50% 45%, rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0.55) 55%, rgba(255, 255, 255, 0) 78%);
+}
+html[data-theme="light"] .hero-section span {
+  text-shadow: 0 0 4px rgba(255, 255, 255, 0.8);
+}
+/* The four oval shortcut labels: the third sits on the volcano peak
+   itself, haze or not — give the labels a soft light chip in Light. */
+html[data-theme="light"] .hero-section .flex-col.items-center > span {
+  background: rgba(255, 255, 255, 0.78);
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+html[data-theme="light"] .voice-screen {
+  background: linear-gradient(178deg, #ffffff 0%, #edf3fb 55%, #e3ecf9 100%);
+}
+html[data-theme="light"] .sidebar-gear-chip {
+  background: rgba(37, 99, 235, 0.08);
+  border-color: rgba(37, 99, 235, 0.25);
+  color: #1d4ed8;
+}
+html[data-theme="light"] .cite-chip {
+  background: rgba(37, 99, 235, 0.12);
+  border-color: rgba(37, 99, 235, 0.45);
+  color: #1d4ed8;
+}
+html[data-theme="light"] .cite-chip:hover {
+  background: rgba(37, 99, 235, 0.22);
+}
+html[data-theme="light"] .boot-skeleton {
+  background: linear-gradient(135deg, #e6edf6, #f4f8fc);
+  border-color: rgba(37, 99, 235, 0.2);
+}
+html[data-theme="light"] ::-webkit-scrollbar-track {
+  background: rgba(226, 232, 240, 0.7);
+}
+html[data-theme="light"] {
+  scrollbar-color: rgba(37, 99, 235, 0.35) rgba(226, 232, 240, 0.7);
+}
+
+/* ---- markdown body ---- */
+html[data-theme="light"] .prose-storm {
+  color: #22314a;
+}
+html[data-theme="light"] .prose-storm h1,
+html[data-theme="light"] .prose-storm h2,
+html[data-theme="light"] .prose-storm h3,
+html[data-theme="light"] .prose-storm strong {
+  color: #0b1220;
+}
+html[data-theme="light"] .prose-storm pre {
+  background: #0d1526;
+  color: #dce7f5;
+}
+html[data-theme="light"] .prose-storm pre code {
+  color: #dce7f5;
+}
+html[data-theme="light"] .prose-storm code:not(pre code) {
+  background: rgba(37, 99, 235, 0.1);
+  color: #1d4ed8;
+}
+html[data-theme="light"] .prose-storm hr {
+  border-color: rgba(15, 35, 80, 0.14);
+}
+html[data-theme="light"] .prose-storm th,
+html[data-theme="light"] .prose-storm td {
+  border-color: rgba(15, 35, 80, 0.16);
+}
+html[data-theme="light"] .prose-storm th {
+  background: #e8eef7;
+  color: #0b1220;
+}
+html[data-theme="light"] .prose-storm a:not(.cite-chip) {
+  color: #1d4ed8;
+}
+
+/* ---- arbitrary surface tokens ---- */
+html[data-theme="light"] .bg-\[\#030306\] { background-color: #e8eef5; }
+html[data-theme="light"] .bg-\[\#04060e\] { background-color: #f2f6fb; }
+html[data-theme="light"] .bg-\[\#070911\] { background-color: #ffffff; }
+html[data-theme="light"] .bg-\[\#07090D\] { background-color: #edf2f8; }
+html[data-theme="light"] .bg-\[\#1A2029\] { background-color: #e2e9f2; }
+html[data-theme="light"] .bg-\[\#1A2029\]\/80 { background-color: rgba(226, 233, 242, 0.85); }
+html[data-theme="light"] .bg-\[\#232833\] { background-color: #d5dee9; }
+html[data-theme="light"] .from-\[\#070911\] {
+  background-image: linear-gradient(to right, #ffffff, #e2e9f2);
+}
+
+/* ---- white/black alpha utilities become ink tints ---- */
+html[data-theme="light"] .bg-white\/5 { background-color: rgba(13, 27, 54, 0.045); }
+html[data-theme="light"] .bg-white\/10 { background-color: rgba(13, 27, 54, 0.07); }
+html[data-theme="light"] .bg-white\/15 { background-color: rgba(13, 27, 54, 0.1); }
+html[data-theme="light"] .bg-white\/20 { background-color: rgba(13, 27, 54, 0.13); }
+html[data-theme="light"] .border-white\/5 { border-color: rgba(13, 27, 54, 0.07); }
+html[data-theme="light"] .border-white\/10 { border-color: rgba(13, 27, 54, 0.11); }
+html[data-theme="light"] .border-white\/15 { border-color: rgba(13, 27, 54, 0.15); }
+html[data-theme="light"] .border-white\/20 { border-color: rgba(13, 27, 54, 0.19); }
+html[data-theme="light"] .border-white\/25 { border-color: rgba(13, 27, 54, 0.23); }
+html[data-theme="light"] .border-white\/30 { border-color: rgba(13, 27, 54, 0.28); }
+html[data-theme="light"] .hover\:bg-white\/5:hover { background-color: rgba(13, 27, 54, 0.05); }
+html[data-theme="light"] .hover\:bg-white\/10:hover { background-color: rgba(13, 27, 54, 0.08); }
+html[data-theme="light"] .hover\:bg-white\/20:hover { background-color: rgba(13, 27, 54, 0.12); }
+
+/* ---- text tokens ---- */
+html[data-theme="light"] .text-white { color: #0b1220; }
+html[data-theme="light"] .text-white\/90 { color: rgba(11, 18, 32, 0.9); }
+html[data-theme="light"] .hover\:text-white:hover { color: #0b1220; }
+html[data-theme="light"] .text-\[\#F8FAFC\] { color: #0b1220; }
+html[data-theme="light"] .text-\[\#FFFFFF\] { color: #0b1220; }
+html[data-theme="light"] .text-\[\#E2E8F0\] { color: #1e293b; }
+html[data-theme="light"] .text-\[\#CBD5E1\] { color: #334155; }
+html[data-theme="light"] .text-\[\#C9CDD6\] { color: #334155; }
+html[data-theme="light"] .text-\[\#CFD4DD\] { color: #334155; }
+html[data-theme="light"] .text-\[\#E8DFE2\] { color: #3f4c5c; }
+html[data-theme="light"] .text-\[\#DDD8CC\] { color: #57534e; }
+html[data-theme="light"] .text-\[\#94A3B8\] { color: #47607a; }
+html[data-theme="light"] .text-\[\#64748B\] { color: #5b718c; }
+html[data-theme="light"] .placeholder-\[\#64748B\]::placeholder { color: #5b718c; }
+html[data-theme="light"] .text-\[\#93C5FD\] { color: #1d4ed8; }
+html[data-theme="light"] .text-\[\#BFDBFE\] { color: #1d4ed8; }
+html[data-theme="light"] .text-\[\#3B82F6\] { color: #2563eb; }
+html[data-theme="light"] .text-\[\#4ADE80\] { color: #15803d; }
+html[data-theme="light"] .text-\[\#FCA5A5\] { color: #dc2626; }
+html[data-theme="light"] .text-\[\#FECACA\] { color: #b91c1c; }
+html[data-theme="light"] .text-\[\#FCD34D\] { color: #b45309; }
+
+/* ---- saturated brand surfaces keep their light text ---- */
+html[data-theme="light"] .bg-\[\#2563EB\] .text-white,
+html[data-theme="light"] .bg-\[\#2563EB\] .text-\[\#F8FAFC\],
+html[data-theme="light"] .text-white.bg-\[\#2563EB\],
+html[data-theme="light"] .text-\[\#F8FAFC\].bg-\[\#2563EB\],
+html[data-theme="light"] .bg-\[\#3B82F6\] .text-white,
+html[data-theme="light"] .text-white.bg-\[\#3B82F6\],
+html[data-theme="light"] .bg-\[\#1E3A8A\] .text-white,
+html[data-theme="light"] .text-white.bg-\[\#1E3A8A\],
+html[data-theme="light"] .bg-royal-600 .text-white,
+html[data-theme="light"] .bg-royal-600 .text-\[\#F8FAFC\],
+html[data-theme="light"] .text-white.bg-royal-600,
+html[data-theme="light"] .text-\[\#F8FAFC\].bg-royal-600,
+html[data-theme="light"] .bg-royal-500 .text-white,
+html[data-theme="light"] .text-white.bg-royal-500,
+html[data-theme="light"] .bg-red-500 .text-white,
+html[data-theme="light"] .text-white.bg-red-500,
+html[data-theme="light"] .bg-red-500\/90 .text-white,
+html[data-theme="light"] .text-white.bg-red-500\/90,
+html[data-theme="light"] .royal-send-btn .text-white,
+html[data-theme="light"] .text-white.royal-send-btn,
+html[data-theme="light"] .brand-grad,
+html[data-theme="light"] .brand-grad .text-white,
+html[data-theme="light"] .text-white.brand-grad,
+html[data-theme="light"] .aa-avatar-grad,
+html[data-theme="light"] .aa-avatar-grad .text-white,
+html[data-theme="light"] .text-white.aa-avatar-grad,
+/* White-system build (Oct 25 2026): solid-black surfaces are brand
+   surfaces too — the welcome door's black pill (Log In or Sign Up),
+   its EN/ES switch and the cookie layer's black buttons all pair
+   bg-black with text-white, which the global remap above turned
+   ink-on-black once Light became the default face. */
+html[data-theme="light"] .text-white.bg-black,
+html[data-theme="light"] .bg-black .text-white,
+html[data-theme="light"] .text-white.bg-black\/90,
+html[data-theme="light"] .text-white.hover\:bg-slate-900:hover {
+  color: #f8fafc;
+}
+
+/* Media-scrim chips: the dark chip and its label live on the SAME element
+   (HouseAds badges, image overlays) — the label keeps its dark-theme
+   color because the chip stays dark over photos in both themes. Only
+   same-element combos are excepted: modal overlays (bg-black/80 parents)
+   must NOT leak this into the themed panels inside them. */
+html[data-theme="light"] .text-white.bg-black\/70,
+html[data-theme="light"] .text-white\/90.bg-black\/70,
+html[data-theme="light"] .text-white.bg-black\/75,
+html[data-theme="light"] .text-white.bg-black\/80,
+html[data-theme="light"] .text-white.bg-black\/85,
+html[data-theme="light"] .text-white.bg-black\/90 {
+  color: #f8fafc;
+}
+html[data-theme="light"] .text-\[\#93C5FD\].bg-black\/75 {
+  color: #93c5fd;
+}
+
+/* ================================================================== */
+/* WHITE-SYSTEM BUILD (owner order Oct 25, 2026)                       */
+/* The plain composer field and the bottom name plate. The plate is   */
+/* AA's signature: black and white ONLY in both themes, so it is      */
+/* styled with dedicated classes the theme layers never recolor.      */
+/* ================================================================== */
+.aa-composer {
+  background: linear-gradient(135deg, rgba(18, 24, 42, 0.82) 0%, rgba(9, 12, 22, 0.9) 100%);
+  border: 1px solid rgba(59, 130, 246, 0.25);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+html[data-theme="light"] .aa-composer {
+  background: #ffffff;
+  border-color: rgba(15, 35, 80, 0.16);
+  box-shadow: 0 4px 16px rgba(15, 35, 80, 0.08);
+}
+
+.aa-nameplate {
+  background: #05070c;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  padding: 10px 20px 11px;
+  text-align: center;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+}
+.aa-nameplate-wave {
+  display: block;
+  width: 100%;
+  height: 16px;
+}
+.aa-nameplate-wave path {
+  stroke: #ffffff;
+  animation: aa-wavepulse 2.8s ease-in-out infinite;
+}
+@keyframes aa-wavepulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+.aa-nameplate-name {
+  color: #ffffff;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: 0.32em;
+  text-indent: 0.32em;
+  margin-top: 2px;
+}
+.aa-nameplate-status {
+  color: #8b95a5; /* kit token --asi-namebox-sub */
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  margin-top: 3px;
+  line-height: 1.5;
+}
+@media (prefers-reduced-motion: reduce) {
+  .aa-nameplate-wave path { animation: none; }
+}
+.aa-nameplate--compact {
+  border-radius: 22px;
+  padding: 8px 14px 9px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+}
+.aa-nameplate--compact .aa-nameplate-wave { height: 12px; }
+.aa-nameplate--compact .aa-nameplate-name { font-size: 13px; }
+.aa-nameplate--compact .aa-nameplate-status { font-size: 9px; }
+
+/* Share pill seat (partner-placement build, Oct 25 2026 — supersedes
+   the white-system lift): the tree-level share pill (#so-pill,
+   assets/share.css) was seated for the old chrome at bottom:88px;
+   the white-system build lifted it to bottom:178px, which parked it
+   mid-stream — over message text, the composer hint and the partner
+   cards (the owner's own screenshot, Oct 25 15:57). There is no
+   clear water at the bottom of the chat: composer, NAME BOX and tab
+   bar own that band end to end. So while the chat is mounted
+   (html.aa-chat-mounted, set by ChatArea) the pill docks into the
+   ONE piece of empty chrome the chat has — the top bar's centre
+   gap, between HIS buttons row and the mic/send cluster — clear of
+   the stream, the composer, the name box and the partner pop-up
+   below the bar. On narrow phones it shrinks to the arrow alone.
+   share.css itself is untouched; other surfaces keep the original
+   bottom seat. */
+html.aa-chat-mounted #so-pill {
+  top: calc(9px + env(safe-area-inset-top, 0px));
+  bottom: auto;
+  right: 118px;
+  z-index: 30;
+}
+@media (max-width: 420px) {
+  html.aa-chat-mounted #so-pill {
+    right: 112px;
+    font-size: 0;
+    gap: 0;
+    padding: 10px 12px;
+  }
+  html.aa-chat-mounted #so-pill span {
+    font-size: 15px;
+  }
+}
+
+/* Drawer icon chips in the light system (white-system build): the
+   sidebar chips were inline-styled for the dark drawer (white/6
+   glass, near-white glyphs) and washed out on the pale drawer.
+   Re-ink them under the light theme only; dark is untouched. */
+html[data-theme="light"] .aa-chip {
+  background-color: rgba(13, 27, 54, 0.06) !important;
+  border-color: rgba(13, 27, 54, 0.13) !important;
+  color: #26374d !important;
 }

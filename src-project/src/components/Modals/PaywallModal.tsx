@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { X, Sparkles, Check, ShieldCheck, Info } from 'lucide-react';
 import { isTwaContext } from '../../lib/platform';
+import { apiUrl, authHeaders } from '../../lib/api';
+import { useLang } from '../../lib/lang';
 
 interface PaywallModalProps {
   isOpen: boolean;
@@ -10,16 +12,21 @@ interface PaywallModalProps {
 /**
  * Pro paywall — the only door to the Pro model.
  *
- * Shown whenever a free-tier user asks for Pro (top-bar toggle, model
+ * Shown whenever a free-tier user asks for Pro (drawer Pro row, model
  * menu, composer, Settings). Two real surfaces: the pitch, then the
  * plan screen behind "See the Pro plan".
  *
- * BILLING HOOKUP (follow-up): the Subscribe button below is where the
- * Stripe Checkout flow gets created once billing is connected (see
- * lib/subscription.tsx for the full hookup spec — the subscription
- * record may only be granted server-side by the Stripe webhook, never
- * by this modal). Until then Subscribe does NOT charge anything and
- * does NOT grant Pro; it says so, in plain words, in the UI.
+ * BILLING HOOKUP (Route B, Oct 25 2026): the Subscribe button calls
+ * POST /api/checkout/premium with the caller's session token. The
+ * endpoint answers with a Stripe-hosted checkout URL — a real Checkout
+ * session once the Stripe key is seated in the app env, and until then
+ * the AA Premium Payment Link stamped with the account id — and the
+ * browser goes there. This modal never grants Pro and never marks
+ * anything paid: the subscription record is written server-side only
+ * (webhook on the session route, entitlement reconciler on the link
+ * route), and Premium unlocks only when payment AND the course/test
+ * gate both stand. If checkout cannot open, the honest notice below
+ * says so and nothing is charged.
  *
  * PLAY / TWA CONTEXT (Payments policy — play-store-readiness.md §5,
  * Route D): inside the Android app (TWA), the purchase path is
@@ -30,15 +37,42 @@ interface PaywallModalProps {
  * lib/platform.ts (`isTwaContext`) — never re-check it ad hoc here.
  */
 export const PaywallModal: React.FC<PaywallModalProps> = ({ isOpen, onClose }) => {
+  const { t } = useLang();
   const [step, setStep] = useState<'pitch' | 'plan'>('pitch');
   const [checkoutNotice, setCheckoutNotice] = useState(false);
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
       setStep('pitch');
       setCheckoutNotice(false);
+      setCheckoutBusy(false);
     }
   }, [isOpen]);
+
+  // Opens Stripe-hosted checkout via the app endpoint (Route B: the
+  // endpoint chooses session vs payment link; both are Stripe pages).
+  // Any failure lands on the honest notice — never a fake success.
+  const startCheckout = async () => {
+    if (checkoutBusy) return;
+    setCheckoutBusy(true);
+    try {
+      const res = await fetch(apiUrl('/api/checkout/premium'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+        body: '{}',
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.url) {
+        window.location.assign(data.url);
+        return;
+      }
+      setCheckoutNotice(true);
+    } catch {
+      setCheckoutNotice(true);
+    }
+    setCheckoutBusy(false);
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -56,8 +90,8 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ isOpen, onClose }) =
 
   const perks = [
     'Asi Deep — the flagship Gemini 2.5 Pro model, reasoning at full depth on hard problems',
-    'Pro unlocks everywhere at once: the top-bar toggle, the model menu, and Settings',
-    'The same Anthony Asi — same memory, same voice — just thinking with the strongest model',
+    'Pro unlocks everywhere at once: the drawer, the model menu, and Settings',
+    'The same Anthony ASI — same memory, same voice — just thinking with the strongest model',
   ];
 
   return (
@@ -66,7 +100,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ isOpen, onClose }) =
       data-testid="paywall-modal"
       role="dialog"
       aria-modal="true"
-      aria-label="Anthony Asi Pro"
+      aria-label="Anthony ASI Pro"
       onClick={onClose}
     >
       <div
@@ -83,7 +117,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ isOpen, onClose }) =
               <Sparkles size={20} />
             </div>
             <div>
-              <h2 className="text-base font-bold text-white">Anthony Asi Pro</h2>
+              <h2 className="text-base font-bold text-white">Anthony ASI Pro</h2>
               <p className="text-xs text-[#94A3B8]">
                 {inTwa
                   ? 'How Pro works in this app'
@@ -109,7 +143,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ isOpen, onClose }) =
               <Info size={16} className="text-[#93C5FD] shrink-0 mt-0.5" />
               <p className="text-sm leading-relaxed text-[#F8FAFC]">
                 Pro is the plan behind Asi Deep, the strongest model. You're using the
-                Anthony Asi Android app, and subscriptions aren't arranged inside this
+                Anthony ASI Android app, and subscriptions aren't arranged inside this
                 app — Pro is managed outside the app, so there's nothing to buy here.
               </p>
             </div>
@@ -177,9 +211,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ isOpen, onClose }) =
                     </span>
                   </div>
                   <p className="text-xs text-[#94A3B8] leading-relaxed">
-                    Asi Deep (Gemini 2.5 Pro) on every chat, selectable from the top-bar Pro
-                    toggle. Billed monthly, cancel anytime — the final price is confirmed at
-                    checkout.
+                    {t('paywall.deepLine')}
                   </p>
                 </div>
                 <Sparkles size={18} className="text-[#93C5FD] shrink-0 mt-0.5" />
@@ -193,18 +225,20 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ isOpen, onClose }) =
               >
                 <ShieldCheck size={16} className="text-[#93C5FD] shrink-0 mt-0.5" />
                 <p className="text-xs leading-relaxed text-[#CBD5E1]">
-                  Checkout isn't live yet — billing is still being connected.{' '}
+                  Checkout didn't open just now.{' '}
                   <b className="text-white">You have not been charged</b>, and Pro stays off
-                  until a real subscription exists. Nothing about your account changed.
+                  until a real subscription exists. If you're not signed in yet, sign in
+                  first, then try again — Premium attaches to your account.
                 </p>
               </div>
             ) : (
               <button
-                onClick={() => setCheckoutNotice(true)}
-                className="royal-send-btn w-full h-[44px] rounded-full text-sm font-bold text-white cursor-pointer"
+                onClick={startCheckout}
+                disabled={checkoutBusy}
+                className="royal-send-btn w-full h-[44px] rounded-full text-sm font-bold text-white cursor-pointer disabled:opacity-60"
                 data-testid="paywall-subscribe"
               >
-                Subscribe to Pro
+                {checkoutBusy ? 'Opening checkout…' : 'Subscribe to Pro'}
               </button>
             )}
             <button

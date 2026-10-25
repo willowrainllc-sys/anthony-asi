@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Conversation, Message, AppSettings, ChatImage, DEFAULT_PERSONA, LEGACY_DEFAULT_PERSONA } from './types';
+import { Conversation, Message, AppSettings, ChatImage, DEFAULT_PERSONA, LEGACY_DEFAULT_PERSONA, modelShortLabel } from './types';
 import { Sidebar, AppView } from './components/Sidebar';
 import {
   CharactersScreen,
@@ -8,16 +8,52 @@ import {
   StakeScreen,
   ApiScreen,
   ImageScreen,
+  VideoScreen,
   HistoryScreen,
   JobsScreen,
   WorldView,
 } from './components/WorldScreens';
 import { ChatArea } from './components/ChatArea';
 import { BrowserScreen, ConnectorsScreen, ComputerScreen } from './components/AgentScreens';
-import { apiUrl } from './lib/api';
+import {
+  apiUrl,
+  authHeaders,
+  connectorSummaryLine,
+  createAgentTask,
+  fetchAllConnectors,
+  listAgentTasks,
+  type ServerUsage,
+} from './lib/api';
+import { AntsHome, CreateAntScreen, AntToolsScreen, AntTasksScreen } from './components/AntsScreens';
+import WelcomeScreen from './components/WelcomeScreen';
+import CookieConsent from './components/CookieConsent';
+import {
+  CHIEF_ID,
+  antPersona,
+  antStatusLine,
+  buildBriefMarkdown,
+  buildIntakeClose,
+  deleteAnt as deleteStoredAnt,
+  latestArtifactForConversation,
+  loadAnts,
+  loadApprovals,
+  saveAnt,
+  saveApproval,
+  setAntsScope,
+  type AntDef,
+  type ApprovalItem,
+  type BriefToolLine,
+  type IntakeOption,
+} from './lib/ants';
+import { restoreFromFunctionalCookies, syncFunctionalCookies } from './lib/cookies';
+import { setBotsScope } from './lib/bots';
+import BotConnectors from './components/BotConnectors';
 import { MemoryPage } from './components/MemoryPage';
+import { ReviewsPage } from './components/ReviewsPage';
 import { AuthModal } from './components/AuthModal';
 import { SettingsModal } from './components/Modals/SettingsModal';
+import { LinksModal, type LinkType } from './components/Modals/LinksModal';
+import { OwnerDeckModal } from './components/Modals/OwnerDeckModal';
 import { ImageModal } from './components/Modals/ImageModal';
 import {
   AuthUser,
@@ -52,9 +88,21 @@ import {
   buildFullExport,
   downloadTextFile,
 } from './lib/store';
-import { TaskRail, ArtifactViewer, QuickAction } from './components/TaskPanel';
-import { MEmblem } from './components/AntLogo';
+import { ArtifactViewer, QuickAction, QUICK_ACTIONS } from './components/TaskPanel';
+import { TabBar, type AppTab } from './components/TabBar';
+import { NamePlate } from './components/NamePlate';
+import {
+  FeedView,
+  IdeasView,
+  GoalsView,
+  LibraryView,
+  type FeedItem,
+  type IdeaCard,
+} from './components/TabViews';
+import { t as tr } from './lib/lang';
+import { TasksModal } from './components/Modals/TasksModal';
 import { PaywallModal } from './components/Modals/PaywallModal';
+import { HouseAdPopup, PartnerPopup } from './components/HouseAds';
 import {
   SubscriptionProvider,
   useSubscription,
@@ -64,7 +112,9 @@ import {
 
 const STORAGE_SETTINGS_KEY = 'anthony_asi_settings_v1';
 const MEMORY_ENABLED_KEY = 'anthony_asi_memory_enabled_v1';
-const SAVE_PROMPT_DISMISSED_KEY = 'anthony_asi_save_prompt_dismissed_v1';
+/* The old save-prompt dismissal key (anthony_asi_save_prompt_dismissed_v1)
+   is retired with the in-stream card — owner order, Oct 24 2026. The
+   sidebar "Save my work" item never needs dismissing. */
 
 type View = AppView;
 
@@ -94,6 +144,13 @@ function AppShell() {
   const { setScope: setSubscriptionScope, isProSubscriber } = subscription;
   useEffect(() => {
     setSubscriptionScope(scope);
+    // Ants scope follows the same identity; the cookie layer restores
+    // functional mirrors (counters/theme) before the crew state loads.
+    setAntsScope(scope);
+    setBotsScope(scope);
+    restoreFromFunctionalCookies(scope);
+    setAnts(loadAnts());
+    setApprovals(loadApprovals());
   }, [scope, setSubscriptionScope]);
   const [paywallOpen, setPaywallOpen] = useState(false);
 
@@ -169,6 +226,9 @@ function AppShell() {
     } catch (e) {
       console.warn('Failed to save settings:', e);
     }
+    // Functional-cookie mirror (consent-gated inside the helper).
+    syncFunctionalCookies(scope);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings]);
 
   /* ---------------- Per-user data (scoped) ---------------- */
@@ -178,17 +238,32 @@ function AppShell() {
   });
   const [memories, setMemories] = useState<MemoryItem[]>(() => loadMemories(scope));
   const [usage, setUsage] = useState<UsageState>(() => loadUsage(scope));
+  // Chat-driven browser navigation (round-2): when the assistant opens
+  // a page/search (SSE action frame), App switches to the Browser
+  // screen and hands it this request; the nonce makes repeat opens of
+  // the same URL re-fire the load.
+  const [browserRequest, setBrowserRequest] = useState<{
+    url?: string;
+    nonce: number;
+  } | null>(null);
+  // Server-side daily usage (tier caps) as last reported by the API —
+  // drives the "chats left today" note in the top bar. Null until the
+  // first metered response lands.
+  const [serverUsage, setServerUsage] = useState<ServerUsage | null>(null);
   const [tasks, setTasks] = useState<TaskItem[]>(() => loadTasks(scope));
   const [artifacts, setArtifacts] = useState<ArtifactItem[]>(() => loadArtifacts(scope));
+  /* GrokBot rebuild: the Ants crew + approval cards (lib/ants.ts,
+     scoped like every other store) and the welcome/cookie layers. */
+  const [ants, setAnts] = useState<AntDef[]>(() => loadAnts());
+  const [approvals, setApprovals] = useState<ApprovalItem[]>(() => loadApprovals());
+  const [editingAnt, setEditingAnt] = useState<AntDef | null>(null);
+  const [welcomeDismissed, setWelcomeDismissed] = useState(false);
+  const [cookiesForceOpen, setCookiesForceOpen] = useState(false);
   const [expandedArtifact, setExpandedArtifact] = useState<ArtifactItem | null>(null);
-  const [showSplash, setShowSplash] = useState(true);
-
-  // LAUNCH BOOT: the branded splash (inlined in index.html for first paint)
-  // hands off to this React splash, which fades once the shell is ready.
-  useEffect(() => {
-    const t = setTimeout(() => setShowSplash(false), 1000);
-    return () => clearTimeout(t);
-  }, []);
+  /* NO load screen (white-system build, Oct 25 2026): the old branded
+     "M" splash — inline in index.html plus this React handoff — is
+     removed by the owner's order. The app mounts straight onto the
+     welcome door (signed-out) or the shell (signed-in). */
   const [memoryEnabled, setMemoryEnabled] = useState<boolean>(() => {
     try {
       return localStorage.getItem(MEMORY_ENABLED_KEY) !== 'off';
@@ -199,6 +274,10 @@ function AppShell() {
 
   const [activeId, setActiveId] = useState<string>(() => conversations[0]?.id || '');
   const [view, setView] = useState<View>('chat');
+  /* Five-tab structure (Oct 25 2026): Chat hosts the existing view
+     family (chat + channels); Feed / Ideas / Goals / Library are
+     their own views over the same real stores. */
+  const [tab, setTab] = useState<AppTab>('chat');
 
   // Persist + best-effort remote sync whenever scoped data changes.
   useEffect(() => {
@@ -218,6 +297,8 @@ function AppShell() {
   }, [tasks, artifacts, scope]);
   useEffect(() => {
     saveUsage(scope, usage);
+    // Functional-cookie mirror of the counters (consent-gated).
+    syncFunctionalCookies(scope);
   }, [usage, scope]);
   useEffect(() => {
     try {
@@ -242,17 +323,26 @@ function AppShell() {
   /* ---------------- UI state ---------------- */
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  // PROOF F21: which Settings tab a deep link asked for (API screen's
+  // "Manage in Settings" means the Account tab).
+  const [settingsTab, setSettingsTab] = useState<'persona' | 'model' | 'voice' | 'theme' | 'account'>('persona');
+  const openSettings = useCallback(
+    (tab: 'persona' | 'model' | 'voice' | 'theme' | 'account' = 'persona') => {
+      setSettingsTab(tab);
+      setIsSettingsOpen(true);
+    },
+    []
+  );
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
+  // Made videos live as session blob URLs (the status endpoint streams
+  // the MP4 bytes to the browser; nothing durable is claimed for them).
+  const [generatedVideos, setGeneratedVideos] = useState<string[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const [memoryNote, setMemoryNote] = useState<string | null>(null);
   const [authModal, setAuthModal] = useState<null | 'save-progress' | 'account'>(null);
-  const [savePromptDismissed, setSavePromptDismissed] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem(SAVE_PROMPT_DISMISSED_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [linkModal, setLinkModal] = useState<LinkType | null>(null);
+  const [deckOpen, setDeckOpen] = useState(false);
+  const [tasksOpen, setTasksOpen] = useState(false);
   const answeredOnceRef = useRef(false);
   const abortControllerRef = useRef<AbortController | null>(null);
 
@@ -261,11 +351,9 @@ function AppShell() {
 
   const firstName = user?.email ? user.email.split('@')[0] : null;
 
-  // Prompt to save after the first completed answer (guest-first pattern).
-  const hasCompletedAnswer = conversations.some((c) =>
-    c.messages.some((m) => m.role === 'assistant' && !m.isStreaming && m.content)
-  );
-  const showSavePrompt = !user && hasCompletedAnswer && !savePromptDismissed && view === 'chat';
+  // Owner order (Oct 24 2026): the guest save prompt no longer interrupts
+  // the chat after the first answer. The action lives in the sidebar as
+  // "Save my work" (guests only) and opens the same 'save-progress' flow.
 
   /* ---------------- Conversation handlers ---------------- */
   const handleNewChat = useCallback(() => {
@@ -476,12 +564,35 @@ function AppShell() {
           const imagePrompt = text.replace(/^(create|generate)\s+(an\s+)?image(\s+of)?/i, '').trim();
           const res = await fetch(apiUrl('/api/image/generate'), {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
             body: JSON.stringify({ prompt: imagePrompt || text }),
           });
           if (!res.ok) {
-            const errData = await res.json().catch(() => ({}));
-            throw new Error(errData.error || 'Failed to generate image');
+            const errData = await res.json().catch(() => ({} as any));
+            if (res.status === 429 && errData?.error === 'daily_limit') {
+              // Daily image cap (server tier gate) — show the limit
+              // message as the reply; do NOT fall through to chat.
+              setServerUsage({
+                tier: errData.tier, kind: errData.kind, used: errData.used,
+                limit: errData.limit, resetsAt: errData.resetsAt,
+              });
+              setAssistantContent(errData.message || "You've reached today's image limit.");
+              setConversations((prev) =>
+                prev.map((c) =>
+                  c.id !== currentConvId
+                    ? c
+                    : {
+                        ...c,
+                        messages: c.messages.map((m) =>
+                          m.id === assistantMsgId ? { ...m, isStreaming: false } : m
+                        ),
+                      }
+                )
+              );
+              setIsStreaming(false);
+              return;
+            }
+            throw new Error(errData.message || errData.error || 'Failed to generate image');
           }
           const data = await res.json();
           incrementUsage();
@@ -494,7 +605,11 @@ function AppShell() {
                   m.id === assistantMsgId
                     ? {
                         ...m,
-                        content: `Here is the visual concept generated for: "${imagePrompt || text}".\n\nCrafted via Gemini Image. Click the preview to inspect or download.`,
+                        content: data.isConceptGraphic
+                          ? `The image maker couldn't make a real picture of that yet, so this is a labeled concept placeholder for: "${imagePrompt || text}".` +
+                            (data.notice ? "\n\n" + data.notice : "") +
+                            (data.providerError ? "\n\nProvider said: " + (data.providerError.status ?? "") + " \u2014 " + (data.providerError.message ?? "") : "")
+                          : `Here is the image generated for: "${imagePrompt || text}".\n\nCrafted via Gemini Image. Click the preview to inspect or download.`,
                         generatedImage: data.imageUrl,
                         isStreaming: false,
                       }
@@ -555,10 +670,12 @@ function AppShell() {
       try {
         const response = await fetch(apiUrl('/api/chat/stream'), {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
           body: JSON.stringify({
             messages: conversationHistory,
-            persona: settings.persona,
+            // Ant threads carry their own brief (Conversation.persona);
+            // ordinary chats keep the settings persona, unchanged.
+            persona: convAtSend?.persona || settings.persona,
             model: settings.model,
             webSearch: settings.webSearch === true,
           }),
@@ -566,6 +683,31 @@ function AppShell() {
         });
 
         if (!response.ok) {
+          // Daily cap (server tier gate): the reply IS the limit
+          // message — show it in the bubble, don't dress it as an error.
+          if (response.status === 429) {
+            const errData = await response.json().catch(() => ({} as any));
+            if (errData?.error === 'daily_limit') {
+              setServerUsage({
+                tier: errData.tier, kind: errData.kind, used: errData.used,
+                limit: errData.limit, resetsAt: errData.resetsAt,
+              });
+              setAssistantContent(errData.message || "You've reached today's message limit.");
+              setConversations((prev) =>
+                prev.map((c) =>
+                  c.id !== currentConvId
+                    ? c
+                    : {
+                        ...c,
+                        messages: c.messages.map((m) =>
+                          m.id === assistantMsgId ? { ...m, isStreaming: false } : m
+                        ),
+                      }
+                )
+              );
+              return;
+            }
+          }
           throw new Error(`HTTP ${response.status}: Failed to reach assistant server`);
         }
 
@@ -590,6 +732,24 @@ function AppShell() {
             if (dataStr === '[DONE]') break;
             try {
               const parsed = JSON.parse(dataStr);
+              if (parsed.usage) {
+                // Server usage frame (tier caps) — feeds the top bar.
+                setServerUsage(parsed.usage as ServerUsage);
+                continue;
+              }
+              if (parsed.action?.type === 'open_browser') {
+                // The assistant opened a page/search/the browser:
+                // switch to the Browser screen with it loaded.
+                setBrowserRequest({
+                  url:
+                    typeof parsed.action.url === 'string'
+                      ? parsed.action.url
+                      : undefined,
+                  nonce: Date.now(),
+                });
+                setView('browser');
+                continue;
+              }
               if (parsed.error) throw new Error(parsed.error);
               if (parsed.text) {
                 accumulatedText += parsed.text;
@@ -614,13 +774,28 @@ function AppShell() {
 
         incrementUsage();
         answeredOnceRef.current = true;
+        // PROOF F7: a stream that ends with NO text must never render
+        // as an empty turn — it becomes an error state with Retry.
+        const streamCameBackEmpty = accumulatedText.trim().length === 0;
         setConversations((prev) =>
           prev.map((c) => {
             if (c.id !== currentConvId) return c;
             return {
               ...c,
               messages: c.messages.map((m) =>
-                m.id === assistantMsgId ? { ...m, isStreaming: false } : m
+                m.id === assistantMsgId
+                  ? {
+                      ...m,
+                      isStreaming: false,
+                      ...(streamCameBackEmpty
+                        ? {
+                            content:
+                              'That reply came back empty — nothing was generated. Tap Retry to run it again.',
+                            error: true,
+                          }
+                        : {}),
+                    }
+                  : m
               ),
             };
           })
@@ -789,13 +964,376 @@ function AppShell() {
     [user]
   );
 
+  /* Direct message delete (owner ruling, Oct 25 2026): one tap on a
+     message's Delete removes exactly that message — no confirm dialog,
+     no rename detour. */
+  const handleDeleteMessage = useCallback(
+    (messageId: string) => {
+      if (!activeId) return;
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === activeId
+            ? { ...c, messages: c.messages.filter((m) => m.id !== messageId), updatedAt: Date.now() }
+            : c,
+        ),
+      );
+    },
+    [activeId],
+  );
+
   const handleExportAll = useCallback(() => {
     downloadTextFile('anthony-asi-export.json', buildFullExport(scope));
   }, [scope]);
 
+  /* ---------------- Ants: crew, approvals, brief ---------------- */
+  const needsYouCount = approvals.filter((a) => a.status === 'pending').length;
+  const activeAnt: AntDef | null = activeConversation?.antId
+    ? (ants.find((a) => a.id === activeConversation.antId) ?? null)
+    : null;
+
+  /** Find-or-create the thread an Ant lives in; returns its id. */
+  const ensureAntConversation = useCallback((ant: AntDef): string => {
+    const existing = conversationsRef.current.find((c) => c.antId === ant.id && !c.archived);
+    if (existing) return existing.id;
+    const conv: Conversation = {
+      id: `ant-${ant.id}-${Date.now()}`,
+      title: ant.name,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      messages: [],
+      persona: antPersona(ant),
+      antId: ant.id,
+    };
+    setConversations((prev) => [conv, ...prev]);
+    return conv.id;
+  }, []);
+
+  const openAntChat = useCallback(
+    (ant: AntDef) => {
+      const id = ensureAntConversation(ant);
+      setActiveId(id);
+      setView('chat');
+      setMemoryNote(null);
+    },
+    [ensureAntConversation]
+  );
+
+  /** Append an assistant message to a thread (used by the brief and
+   *  by the creation flowchart's acks / greetings). */
+  const appendThreadMessage = useCallback((convId: string, content: string) => {
+    const msg: Message = {
+      id: `sys-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      role: 'assistant',
+      content,
+      timestamp: Date.now(),
+    };
+    setConversations((prev) =>
+      prev.map((c) =>
+        c.id === convId ? { ...c, messages: [...c.messages, msg], updatedAt: Date.now() } : c
+      )
+    );
+  }, []);
+
+  const handleSaveAnt = useCallback(
+    (ant: AntDef) => {
+      const isNew = !editingAnt && !ants.some((a) => a.id === ant.id);
+      setAnts(saveAnt(ant));
+      // Keep the Ant's thread brief in step with its edited instructions.
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.antId === ant.id ? { ...c, persona: antPersona(ant), title: ant.name } : c
+        )
+      );
+      setEditingAnt(null);
+      if (!isNew) {
+        openAntChat(ant);
+        return;
+      }
+      /* CREATION FLOWCHART (Amendment 12): the new Ant's chat opens
+       * at once in "Starting the conversation" state; the Ant then
+       * speaks first — a greeting that states the user's REAL
+       * allowance — and the intake chain card opens under it. */
+      const convId = ensureAntConversation(ant);
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === convId
+            ? { ...c, starting: true, intake: 'pending' as const, intakeStep: 'focus' as const }
+            : c
+        )
+      );
+      setActiveId(convId);
+      setView('chat');
+      setMemoryNote(null);
+      const tierLine = isProSubscriber
+        ? "You're on Premium: 300 chats and 50 images a day."
+        : "You're on the Free plan: 25 chats and 5 images a day. Premium unlocks through the intro training and a passed test — never by payment alone.";
+      window.setTimeout(() => {
+        appendThreadMessage(
+          convId,
+          `Hey — I'm ${ant.name}, your ${ant.role} Ant. I'm here whenever you need me. ${tierLine}`
+        );
+        setConversations((prev) =>
+          prev.map((c) => (c.id === convId ? { ...c, starting: false } : c))
+        );
+      }, 1500);
+    },
+    [openAntChat, ensureAntConversation, editingAnt, ants, isProSubscriber, appendThreadMessage]
+  );
+
+  /* ---------------- Intake chain handlers (Amendment 12) ------------- */
+
+  const handleIntakeFocus = useCallback(
+    (convId: string, opt: IntakeOption) => {
+      appendThreadMessage(convId, `Got it — ${opt.label.toLowerCase()}.`);
+      if (!opt.templateId) {
+        // "Something else": the chain closes into free chat.
+        appendThreadMessage(
+          convId,
+          'No boxes, then — tell me in the chat below what you need and I’ll take it from there.'
+        );
+        setConversations((prev) =>
+          prev.map((c) =>
+            c.id === convId ? { ...c, intake: 'done' as const, intakeBrief: opt.label } : c
+          )
+        );
+        return;
+      }
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === convId
+            ? {
+                ...c,
+                intakeStep: 'habitat' as const,
+                intakeFocusLabel: opt.label,
+                intakeFocusTemplate: opt.templateId,
+              }
+            : c
+        )
+      );
+    },
+    [appendThreadMessage]
+  );
+
+  const handleIntakeHandover = useCallback(
+    (convId: string, sibling: AntDef, opt: IntakeOption) => {
+      const source = conversationsRef.current.find((c) => c.id === convId);
+      const sourceAnt = source?.antId ? ants.find((a) => a.id === source.antId) : null;
+      appendThreadMessage(
+        convId,
+        `Got it — ${opt.label.toLowerCase()}. That's ${sibling.name}'s desk — handing you over.`
+      );
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === convId ? { ...c, intake: 'done' as const, intakeBrief: opt.label } : c
+        )
+      );
+      const sibConvId = ensureAntConversation(sibling);
+      appendThreadMessage(
+        sibConvId,
+        `${sourceAnt ? sourceAnt.name : 'Your Ant'} handed you over — ${opt.label.toLowerCase()} is my desk. One quick setup question:`
+      );
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === sibConvId
+            ? {
+                ...c,
+                intake: 'pending' as const,
+                intakeStep: 'habitat' as const,
+                intakeFocusLabel: opt.label,
+                intakeFocusTemplate: opt.templateId,
+              }
+            : c
+        )
+      );
+      setActiveId(sibConvId);
+      setView('chat');
+      setMemoryNote(null);
+    },
+    [appendThreadMessage, ensureAntConversation, ants]
+  );
+
+  const handleIntakeHabitat = useCallback(
+    (convId: string, habitatLabel: string) => {
+      const conv = conversationsRef.current.find((c) => c.id === convId);
+      if (!conv) return;
+      const ant = conv.antId ? ants.find((a) => a.id === conv.antId) : null;
+      const focusLabel = conv.intakeFocusLabel ?? 'Your focus';
+      appendThreadMessage(convId, `Got it — ${habitatLabel.toLowerCase()}.`);
+      // The chain ENDS in configuration: focus + habitat are written
+      // into the Ant's brief (its instructions), not just summarized.
+      if (ant && !ant.instructions.includes('Focus:')) {
+        const updated = {
+          ...ant,
+          instructions: `${ant.instructions}\nFocus: ${focusLabel}. Habitat: ${habitatLabel}.`,
+        };
+        setAnts(saveAnt(updated));
+        setConversations((prev) =>
+          prev.map((c) => (c.antId === ant.id ? { ...c, persona: antPersona(updated) } : c))
+        );
+      }
+      const close = buildIntakeClose(conv.intakeFocusTemplate ?? null, focusLabel, habitatLabel);
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === convId
+            ? { ...c, intake: 'done' as const, intakeBrief: focusLabel, intakeClose: close }
+            : c
+        )
+      );
+    },
+    [appendThreadMessage, ants]
+  );
+
+  const handleIntakeDismiss = useCallback((convId: string) => {
+    setConversations((prev) =>
+      prev.map((c) =>
+        c.id === convId ? { ...c, intake: 'dismissed' as const, intakeClose: undefined } : c
+      )
+    );
+  }, []);
+
+  const handleIntakeCloseClear = useCallback((convId: string) => {
+    setConversations((prev) =>
+      prev.map((c) => (c.id === convId ? { ...c, intakeClose: undefined } : c))
+    );
+  }, []);
+
+  const handleDeleteAnt = useCallback(
+    (ant: AntDef) => {
+      setAnts(deleteStoredAnt(ant.id));
+      setEditingAnt(null);
+      setView('ants');
+      // The Ant's threads stay as ordinary chats (user data is never
+      // deleted by removing a crew member); their brief stops applying
+      // because the Ant no longer resolves in the roster.
+    },
+    []
+  );
+
+  const handleToggleAntPause = useCallback((ant: AntDef) => {
+    setAnts(saveAnt({ ...ant, paused: !ant.paused }));
+  }, []);
+
+  const handleDismissApproval = useCallback((a: ApprovalItem) => {
+    setApprovals(saveApproval({ ...a, status: 'dismissed', updatedAt: Date.now() }));
+  }, []);
+
+  /** Approve = submit to the REAL task engine. Posting is owner-gated
+   *  there: the task parks (blocked-gate / needs-owner) and the card
+   *  updates to say exactly that. Nothing is ever posted from here. */
+  const handleApproveApproval = useCallback(async (a: ApprovalItem) => {
+    try {
+      const { task } = await createAgentTask('post', { text: a.detail, title: a.title });
+      const engineNote =
+        (typeof task.result?.note === 'string' && task.result.note) ||
+        (typeof task.result?.summary === 'string' && task.result.summary) ||
+        '';
+      const note =
+        engineNote ||
+        (task.status === 'blocked-gate'
+          ? 'The task engine parked this at the owner gate — posting needs the owner step on the app computer. Nothing was posted.'
+          : `The task engine recorded this as "${task.status}". Nothing goes live without the owner step.`);
+      setApprovals(
+        saveApproval({
+          ...a,
+          status: 'parked',
+          serverTaskId: task.id,
+          serverStatus: task.status,
+          resultNote: note,
+          updatedAt: Date.now(),
+        })
+      );
+    } catch {
+      setApprovals(
+        saveApproval({
+          ...a,
+          status: 'parked',
+          serverStatus: 'unreachable',
+          resultNote:
+            'The task engine did not answer, so nothing was submitted and nothing was posted. Try again when it is back.',
+          updatedAt: Date.now(),
+        })
+      );
+    }
+  }, []);
+
+  /** Poster Ant: the latest finished draft in this thread becomes an
+   *  approval card (deduped by exact content). */
+  const handleRequestPostApproval = useCallback(() => {
+    const conv = activeConversation;
+    if (!conv?.antId) return;
+    const latest = latestArtifactForConversation(artifacts, conv.id);
+    if (!latest) return;
+    setApprovals((prev) => {
+      if (prev.some((x) => x.status !== 'dismissed' && x.detail === latest.content)) return prev;
+      return saveApproval({
+        id: `appr-${Date.now()}`,
+        antId: conv.antId!,
+        kind: 'post',
+        title: `Post this draft — "${latest.title}"`,
+        detail: latest.content,
+        status: 'pending',
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      });
+    });
+  }, [activeConversation, artifacts]);
+
+  /** Morning Brief — assembled ONLY from real state (local task store,
+   *  approvals, live connector statuses, engine tasks) and delivered
+   *  into Chief Ant's thread as a message. */
+  const handleOpenBrief = useCallback(async () => {
+    const chief = ants.find((a) => a.id === CHIEF_ID) ?? ants[0];
+    if (!chief) return;
+    const convId = ensureAntConversation(chief);
+    let tools: BriefToolLine[] = [];
+    try {
+      const all = await fetchAllConnectors();
+      tools = all.map((st) => ({
+        name: st.service,
+        ok: st.connected,
+        summary: connectorSummaryLine(st),
+      }));
+    } catch {
+      tools = [];
+    }
+    let engineTasks: { title: string; status: string }[] = [];
+    try {
+      const res = await listAgentTasks();
+      engineTasks = res.tasks.slice(0, 5).map((t) => ({
+        title: t.type + (t.payload?.service ? ` · ${String(t.payload.service)}` : ''),
+        status: t.status,
+      }));
+    } catch {
+      engineTasks = [];
+    }
+    const md = buildBriefMarkdown({
+      now: Date.now(),
+      tasks: tasksRef.current,
+      approvals,
+      tools,
+      engineTasks,
+    });
+    const msg: Message = {
+      id: `brief-${Date.now()}`,
+      role: 'assistant',
+      content: md,
+      timestamp: Date.now(),
+    };
+    setConversations((prev) =>
+      prev.map((c) =>
+        c.id === convId ? { ...c, messages: [...c.messages, msg], updatedAt: Date.now() } : c
+      )
+    );
+    setActiveId(convId);
+    setView('chat');
+    setMemoryNote(null);
+  }, [ants, approvals, ensureAntConversation]);
+
   /* ---------------- Agent tasks (quick actions assign REAL work) ------ */
   const tasksRef = useRef<TaskItem[]>(tasks);
   tasksRef.current = tasks;
+  const conversationsRef = useRef<Conversation[]>(conversations);
+  conversationsRef.current = conversations;
   const pendingTaskRef = useRef<{ taskId: string } | null>(null);
 
   const runQuickAction = useCallback(
@@ -806,6 +1344,9 @@ function AppShell() {
         kind: action.kind,
         status: 'running',
         conversationId: activeId,
+        // Tasks born in an Ant thread belong to that Ant (roster status,
+        // brief and Tasks & Results all read this stamp).
+        antId: conversationsRef.current.find((c) => c.id === activeId)?.antId,
         prompt: action.prompt,
         createdAt: Date.now(),
         updatedAt: Date.now(),
@@ -882,10 +1423,18 @@ function AppShell() {
       setView('chat');
       setMemoryNote(null);
       setTimeout(() => {
-        void sendRef.current('Draft the estimate for this job.');
+        // PROOF F7: name the job in the prompt so the draft has its
+        // context even in a fresh thread — and if the run still comes
+        // back empty, the stream guard turns it into a Retry state,
+        // never a blank turn.
+        const job = conversations.find((c) => c.id === id);
+        const title = job?.title && job.title !== 'New chat' ? ` "${job.title}"` : '';
+        void sendRef.current(
+          `Draft the estimate for this job${title}. Use the details in this conversation; where a detail is missing, list it as a line to confirm rather than leaving the draft blank.`
+        );
       }, 60);
     },
-    []
+    [conversations]
   );
 
   const handleToggleWebSearch = useCallback((enabled: boolean) => {
@@ -956,12 +1505,8 @@ function AppShell() {
     return ok;
   }, []);
 
-  const modelShort =
-    settings.model === 'gemini-2.5-pro'
-      ? 'Asi Deep'
-      : settings.model === 'gemini-2.5-flash-lite'
-        ? 'Asi Lite'
-        : 'Asi Fast';
+  // PROOF F14: one shared label helper for every surface.
+  const modelShort = modelShortLabel(settings.model);
   const isPro = settings.model === 'gemini-2.5-pro';
   // The ONE Pro control (top-bar toggle). Off → always allowed; on →
   // through the paywall gate, so a free user gets the paywall, not Pro.
@@ -976,7 +1521,7 @@ function AppShell() {
     isPro,
     onTogglePro: handleTogglePro,
     initial: firstName ? firstName.charAt(0).toUpperCase() : 'G',
-    onAvatarClick: () => setIsSettingsOpen(true),
+    onAvatarClick: () => openSettings(),
   };
   const generatedImages = conversations.flatMap((c) =>
     c.messages.map((m) => m.generatedImage).filter((u): u is string => Boolean(u))
@@ -987,37 +1532,137 @@ function AppShell() {
     setMemoryNote(null);
   };
 
-  return (
-    <div className="flex h-dvh w-screen overflow-hidden text-[#F8FAFC] font-sans antialiased obsidian-surface" style={{ background: '#000000' }}>
-      {/* LAUNCH BOOT splash — branded, fades when the shell is ready.
-          First paint is already branded via the inline splash in index.html. */}
-      {showSplash && (
-        <div
-          data-testid="launch-splash"
-          className="fixed inset-0 z-[90] bg-black flex flex-col items-center justify-center gap-4"
-        >
-          <span className="boot-mark rounded-2xl">
-            <MEmblem size={64} />
-          </span>
-          <div className="text-center">
-            <p className="text-white font-black tracking-wide text-lg">ANTHONY ASI</p>
-            <p className="text-royal-300 text-xs mt-1 tracking-[0.18em] uppercase">Creative Superintelligence</p>
-          </div>
-          <div className="w-40 h-1 rounded-full bg-obsidian-700 overflow-hidden">
-            <div className="h-full w-1/2 bg-gradient-to-r from-royal-700 to-royal-400 boot-skeleton" />
-          </div>
-        </div>
-      )}
+  /* ---------------- Five-tab wiring (Oct 25 2026) ---------------- */
+  const chiefStatus = ants[0]
+    ? antStatusLine(ants[0], tasks, approvals, Date.now()).text
+    : undefined;
+  const selectTab = (next: AppTab) => {
+    setTab(next);
+    if (next === 'chat') setView('chat');
+  };
+  // The Feed is DERIVED from the user's own stores — pending
+  // approvals, task states, produced artifacts. Nothing is invented
+  // to fill it; an empty store reads as the honest first-run state.
+  const feedItems: FeedItem[] = [
+    ...approvals
+      .filter((a) => a.status === 'pending')
+      .map<FeedItem>((a) => ({
+        id: `ap-${a.id}`,
+        kind: 'approval',
+        title: a.title,
+        note: tr('feed.needsYou'),
+        at: a.updatedAt,
+        conversationId: conversations.find((c) => c.antId === a.antId)?.id,
+      })),
+    ...tasks.map<FeedItem>((task) => ({
+      id: `tk-${task.id}`,
+      kind:
+        task.status === 'completed'
+          ? 'task-done'
+          : task.status === 'running'
+            ? 'task-running'
+            : 'task-failed',
+      title: task.title,
+      note:
+        task.status === 'completed'
+          ? tr('feed.taskDone')
+          : task.status === 'running'
+            ? tr('feed.taskRunning')
+            : task.status === 'cancelled'
+              ? tr('goal.cancelled')
+              : tr('feed.taskFailed'),
+      at: task.updatedAt,
+      conversationId: task.conversationId,
+    })),
+    ...artifacts.map<FeedItem>((a) => ({
+      id: `ar-${a.id}`,
+      kind: 'artifact',
+      title: a.title,
+      note: tr('feed.newFile'),
+      at: a.createdAt,
+      conversationId: a.conversationId,
+    })),
+  ]
+    .sort((x, y) => y.at - x.at)
+    .slice(0, 20);
+  const ideaCards: IdeaCard[] = [
+    {
+      id: 'weather',
+      label: tr('sugg.weather'),
+      sub: tr('idea.weatherSub'),
+      action: () => {
+        selectTab('chat');
+        void handleSendMessage("What's the weather like in Saint Charles");
+      },
+    },
+    {
+      id: 'draft',
+      label: tr('sugg.draft'),
+      sub: tr('idea.draftSub'),
+      action: () => {
+        selectTab('chat');
+        void handleSendMessage('Draft a polite follow-up note for a customer.');
+      },
+    },
+    {
+      id: 'plan',
+      label: tr('sugg.plan'),
+      sub: tr('idea.planSub'),
+      action: () => {
+        setTab('chat');
+        setView('jobs');
+      },
+    },
+    {
+      id: 'image',
+      label: tr('sugg.image'),
+      sub: tr('idea.imageSub'),
+      action: () => {
+        setTab('chat');
+        setView('image');
+      },
+    },
+    ...QUICK_ACTIONS.map<IdeaCard>((a) => ({
+      id: `qa-${a.title}`,
+      label: a.label,
+      sub: tr('idea.quickSub'),
+      action: () => {
+        selectTab('chat');
+        runQuickAction(a);
+      },
+    })),
+  ];
 
+  return (
+    <div className="flex h-dvh w-screen overflow-hidden text-[#F8FAFC] font-sans antialiased obsidian-surface">
       <Sidebar
+        tab={tab}
+        onSelectTab={selectTab}
+        statusLine={chiefStatus}
+        onOpenModelSettings={() => openSettings('model')}
+        onOpenPro={() => setPaywallOpen(true)}
+        modelLabel={modelShort}
         activeView={view}
-        onNavigate={(v) => setView(v)}
+        onNavigate={(v) => {
+          // Channels live under the Chat tab (five-tab structure).
+          setTab('chat');
+          // PROOF F12: re-tapping Browser while already in the Browser
+          // returns it to its start page (url-less open request).
+          if (v === 'browser' && view === 'browser') {
+            setBrowserRequest({ nonce: Date.now() });
+          }
+          setView(v);
+        }}
         onNewChat={handleNewChat}
-        onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenSettings={() => openSettings()}
+        onOpenLink={(t) => setLinkModal(t)}
+        onOpenDeck={() => setDeckOpen(true)}
+        onOpenTasks={() => setTasksOpen(true)}
+        onSaveWork={() => setAuthModal('save-progress')}
         user={user}
         onAccountClick={() => {
           if (!user) setAuthModal('account');
-          else setIsSettingsOpen(true);
+          else openSettings('account');
         }}
         onSignOut={handleSignOut}
         isOpen={isSidebarOpen}
@@ -1029,9 +1674,46 @@ function AppShell() {
         onDeleteConversation={handleDeleteConversation}
         onTogglePin={handleTogglePin}
         onToggleArchive={handleToggleArchive}
+        needsYouCount={needsYouCount}
+        onOpenCookies={() => setCookiesForceOpen(true)}
       />
 
-      {view === 'memory' ? (
+      {/* Content column: the active tab's view + the bottom tab bar */}
+      <div className="flex flex-1 flex-col min-w-0 min-h-0">
+        <div className="flex flex-1 min-w-0 min-h-0">
+      {tab === 'feed' ? (
+        <FeedView
+          items={feedItems}
+          onOpenItem={(item) => {
+            if (item.conversationId) goChat(item.conversationId);
+            selectTab('chat');
+          }}
+          onStartChat={() => selectTab('chat')}
+        />
+      ) : tab === 'ideas' ? (
+        <IdeasView cards={ideaCards} />
+      ) : tab === 'goals' ? (
+        <GoalsView
+          tasks={tasks}
+          onOpenTask={(task) => {
+            goChat(task.conversationId);
+            selectTab('chat');
+          }}
+          onStartChat={() => selectTab('chat')}
+        />
+      ) : tab === 'library' ? (
+        <LibraryView
+          artifacts={artifacts}
+          images={generatedImages}
+          hasVideos={generatedVideos.length > 0}
+          onOpenArtifact={(a) => setExpandedArtifact(a)}
+          onPreviewImage={(url) => setPreviewImageUrl(url)}
+          onOpenVideos={() => {
+            setTab('chat');
+            setView('video');
+          }}
+        />
+      ) : view === 'memory' ? (
         <MemoryPage
           memories={memories}
           memoryEnabled={memoryEnabled}
@@ -1069,7 +1751,7 @@ function AppShell() {
       ) : view === 'stake' ? (
         <StakeScreen {...topBarProps} />
       ) : view === 'api' ? (
-        <ApiScreen {...topBarProps} onOpenSettings={() => setIsSettingsOpen(true)} />
+        <ApiScreen {...topBarProps} onOpenSettings={() => openSettings('account')} />
       ) : view === 'image' ? (
         <ImageScreen
           {...topBarProps}
@@ -1079,6 +1761,17 @@ function AppShell() {
             void handleGenerateImageDirectly(prompt);
           }}
           onPreview={(url) => setPreviewImageUrl(url)}
+        />
+      ) : view === 'video' ? (
+        <VideoScreen
+          {...topBarProps}
+          generatedVideos={generatedVideos}
+          onVideoReady={(url) => setGeneratedVideos((prev) => [url, ...prev])}
+          dailyVideoUsage={
+            serverUsage && /video/.test(serverUsage.kind)
+              ? { used: serverUsage.used, limit: serverUsage.limit }
+              : null
+          }
         />
       ) : view === 'history' ? (
         <HistoryScreen
@@ -1094,21 +1787,71 @@ function AppShell() {
         <JobsScreen
           {...topBarProps}
           conversations={conversations}
+          tasks={tasks}
           onOpenJob={(id) => goChat(id)}
           onDraftEstimate={handleDraftEstimate}
         />
       ) : view === 'browser' ? (
         <BrowserScreen
           {...topBarProps}
+          openRequest={browserRequest}
+          onHandBack={() => setView('chat')}
           onAskAboutPage={(url) => {
             setView('chat');
             handleSendMessage(`Open this page and summarize it for me: ${url}`);
           }}
         />
+      ) : view === 'reviews' ? (
+        <ReviewsPage {...topBarProps} onBack={() => setView('chat')} />
       ) : view === 'connectors' ? (
         <ConnectorsScreen {...topBarProps} />
       ) : view === 'computer' ? (
         <ComputerScreen {...topBarProps} />
+      ) : view === 'bots' ? (
+        <BotConnectors onBackToChat={() => setView('chat')} />
+      ) : view === 'ants' ? (
+        <AntsHome
+          ants={ants}
+          tasks={tasks}
+          approvals={approvals}
+          onBackToChat={() => setView('chat')}
+          onOpenAnt={openAntChat}
+          onOpenCreate={() => {
+            setEditingAnt(null);
+            setView('ant-create');
+          }}
+          onOpenTools={() => setView('ant-tools')}
+          onOpenTasks={() => setView('ant-tasks')}
+          onOpenBots={() => setView('bots')}
+          onBrief={() => void handleOpenBrief()}
+          onApprove={(a) => void handleApproveApproval(a)}
+          onDismissApproval={handleDismissApproval}
+          onTogglePause={handleToggleAntPause}
+          onEditAnt={(ant) => {
+            setEditingAnt(ant);
+            setView('ant-create');
+          }}
+        />
+      ) : view === 'ant-create' ? (
+        <CreateAntScreen
+          editing={editingAnt}
+          isPro={isProSubscriber}
+          onSave={handleSaveAnt}
+          onDelete={handleDeleteAnt}
+          onBack={() => setView('ants')}
+          onProUpsell={() => setPaywallOpen(true)}
+        />
+      ) : view === 'ant-tools' ? (
+        <AntToolsScreen ants={ants} onBack={() => setView('ants')} />
+      ) : view === 'ant-tasks' ? (
+        <AntTasksScreen
+          tasks={tasks}
+          artifacts={artifacts}
+          onOpenArtifact={(a) => setExpandedArtifact(a)}
+          onCancelTask={(t) => handleCancelTask(t.id)}
+          onDeleteTask={(t) => handleDeleteTask(t.id)}
+          onBack={() => setView('ants')}
+        />
       ) : (
         <div className="flex flex-1 min-w-0 h-full">
         <ChatArea
@@ -1118,55 +1861,79 @@ function AppShell() {
           onStopGeneration={handleStopGeneration}
           isStreaming={isStreaming}
           onOpenSidebar={() => setIsSidebarOpen(true)}
-          onOpenSettings={() => setIsSettingsOpen(true)}
+          onOpenSettings={() => openSettings()}
           onSelectImagePreview={(url) => setPreviewImageUrl(url)}
           onGenerateImageDirectly={handleGenerateImageDirectly}
           onToggleWebSearch={handleToggleWebSearch}
           onChangeModel={requestModelChange}
           usageUsed={usage.used}
+          dailyUsage={serverUsage}
           firstName={firstName}
           memoryNote={memoryNote}
           onOpenMemory={() => setView('memory')}
           onOpenView={(v) => setView(v as View)}
-          showSavePrompt={showSavePrompt}
-          onSavePrompt={() => setAuthModal('save-progress')}
-          onDismissSavePrompt={() => {
-            setSavePromptDismissed(true);
-            try {
-              localStorage.setItem(SAVE_PROMPT_DISMISSED_KEY, '1');
-            } catch {
-              // ignore
-            }
-          }}
-          tasks={tasks}
           artifacts={artifacts}
           onQuickAction={runQuickAction}
           onExpandArtifact={(a) => setExpandedArtifact(a)}
-          onOpenConversation={(id) => goChat(id)}
           onRegenerate={handleRegenerate}
           onRetryMessage={handleRetryMessage}
           onEditAndResend={handleEditAndResend}
           onContinue={handleContinue}
-          onCancelTask={handleCancelTask}
-          onRetryTask={handleRetryTask}
-          onDeleteTask={handleDeleteTask}
           onRenameArtifact={handleRenameArtifact}
           onDeleteArtifact={handleDeleteArtifact}
-        />
-        <TaskRail
-          tasks={tasks}
-          artifacts={artifacts}
-          onQuickAction={runQuickAction}
-          onExpandArtifact={(a) => setExpandedArtifact(a)}
-          onOpenConversation={(id) => goChat(id)}
-          onCancelTask={handleCancelTask}
-          onRetryTask={handleRetryTask}
-          onDeleteTask={handleDeleteTask}
-          onRenameArtifact={handleRenameArtifact}
-          onDeleteArtifact={handleDeleteArtifact}
+          onDeleteMessage={handleDeleteMessage}
+          onNewChat={handleNewChat}
+          ant={activeAnt}
+          antApprovals={
+            activeConversation?.antId
+              ? approvals.filter((a) => a.antId === activeConversation.antId)
+              : []
+          }
+          onApproveApproval={(a) => void handleApproveApproval(a)}
+          onDismissApproval={handleDismissApproval}
+          onRequestPostApproval={handleRequestPostApproval}
+          onOpenAnts={() => setView('ants')}
+          onOpenBrief={() => void handleOpenBrief()}
+          chiefStatusLine={chiefStatus}
+          needsYouCount={needsYouCount}
+          antsRoster={ants}
+          onIntakeFocus={handleIntakeFocus}
+          onIntakeHandover={handleIntakeHandover}
+          onIntakeHabitat={handleIntakeHabitat}
+          onIntakeDismiss={handleIntakeDismiss}
+          onIntakeCloseClear={handleIntakeCloseClear}
         />
         </div>
       )}
+        </div>
+        <TabBar tab={tab} onSelect={selectTab} needsYouCount={needsYouCount} />
+        {/* Bottom NAME BOX — the very-bottom footer of the chat's
+            bottom stack (composer → tabs → plate; owner flip law,
+            Oct 25 2026). Chat surface only. */}
+        {view === 'chat' && (
+          <NamePlate
+            statusLine={isStreaming ? tr('plate.working') : (chiefStatus ?? tr('plate.alwaysOn'))}
+          />
+        )}
+      </div>
+
+      {/* Active Task & Resources — sidebar-homed (owner order, Oct 24
+          2026): no longer a rail/card in the chat view; the sidebar item
+          opens this modal with the same real panel content. */}
+      <TasksModal
+        open={tasksOpen}
+        onClose={() => setTasksOpen(false)}
+        tasks={tasks}
+        artifacts={artifacts}
+        onQuickAction={runQuickAction}
+        onExpandArtifact={(a) => setExpandedArtifact(a)}
+        onOpenConversation={(id) => goChat(id)}
+        onCancelTask={handleCancelTask}
+        onRetryTask={handleRetryTask}
+        onDeleteTask={handleDeleteTask}
+        onRenameArtifact={handleRenameArtifact}
+        onDeleteArtifact={handleDeleteArtifact}
+      />
 
       <ArtifactViewer
         artifact={expandedArtifact}
@@ -1176,6 +1943,7 @@ function AppShell() {
       />
 
       <SettingsModal
+        usageUsed={usage.used}
         isOpen={isSettingsOpen}
         settings={settings}
         onSave={(newSettings) => {
@@ -1197,6 +1965,7 @@ function AppShell() {
           setPaywallOpen(true);
         }}
         onClose={() => setIsSettingsOpen(false)}
+        initialTab={settingsTab}
         user={user}
         onDeleteAccount={handleDeleteAccount}
         onExportAll={handleExportAll}
@@ -1204,7 +1973,18 @@ function AppShell() {
         conversationCount={conversations.length}
       />
 
+      <LinksModal type={linkModal} onClose={() => setLinkModal(null)} />
+
+      <OwnerDeckModal open={deckOpen} onClose={() => setDeckOpen(false)} />
+
       <PaywallModal isOpen={paywallOpen} onClose={() => setPaywallOpen(false)} />
+
+      {/* In-house ads: server-tier-gated (owner/premium get no pop-ups);
+          renders nothing unless the /api/ads feed carries cards.
+          Partner cards (Oct 25 placement ruling): a slim pop-up at the
+          top of the chat — never a rail in the stream's bottom band. */}
+      <HouseAdPopup sessionKey={scope} />
+      <PartnerPopup sessionKey={scope} isStreaming={isStreaming} />
 
       <ImageModal imageUrl={previewImageUrl} onClose={() => setPreviewImageUrl(null)} />
 
@@ -1212,6 +1992,26 @@ function AppShell() {
         isOpen={authModal !== null}
         context={authModal || 'account'}
         onClose={() => setAuthModal(null)}
+      />
+
+      {/* Welcome — the front door (owner amendment): signed-out only,
+          once per page session. The pill opens the plain auth layer;
+          "Continue as guest" keeps AA's guest funnel one tap away. */}
+      {!user && !welcomeDismissed && (
+        <WelcomeScreen
+          onLogin={() => {
+            setWelcomeDismissed(true);
+            setAuthModal('account');
+          }}
+          onGuest={() => setWelcomeDismissed(true)}
+        />
+      )}
+
+      {/* Cookie consent layer — first-party only; shows until a choice
+          is stored, reopenable any time from the drawer's Cookies link. */}
+      <CookieConsent
+        forceOpen={cookiesForceOpen}
+        onCloseForce={() => setCookiesForceOpen(false)}
       />
     </div>
   );
