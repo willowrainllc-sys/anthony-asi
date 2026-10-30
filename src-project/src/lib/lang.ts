@@ -98,6 +98,11 @@ const DICT = {
   },
   'topbar.mic': { en: 'Microphone', es: 'Micrófono' },
   'topbar.micDictate': { en: 'Dictate', es: 'Dictar' },
+  'topbar.talk': { en: 'Talk', es: 'Hablar' },
+  'topbar.talkTitle': {
+    en: 'Talk — start a voice conversation',
+    es: 'Hablar: iniciar una conversación por voz',
+  },
   'topbar.micStop': { en: 'Stop recording', es: 'Detener grabación' },
   'topbar.send': { en: 'Send message', es: 'Enviar mensaje' },
   'topbar.sendTitle': { en: 'Send', es: 'Enviar' },
@@ -159,6 +164,18 @@ const DICT = {
   'video.taskNote': {
     en: "Video task created and tracked in Tasks & Results. Honest state: the heavy lifting rides the media engine (ComfyUI on the Lenovo), which isn't lit yet — so the task waits there, and your video stays on this device until the engine takes it. When the engine lights up, this is the first kind of job it runs.",
     es: 'Tarea de video creada y registrada en Tareas y resultados. Estado honesto: el trabajo pesado va por el motor de medios (ComfyUI en la Lenovo), que aún no está encendido — la tarea espera allí, y tu video se queda en este dispositivo hasta que el motor lo tome. Cuando el motor se encienda, este es el primer tipo de trabajo que corre.',
+  },
+  // Video studio intro (DEFECT FIX, Oct 29 2026 — parity gap #3):
+  // the studio header used to advertise the daily counts as a live
+  // capability ("makes the clip — real video generation... Premium
+  // makes 10") while the engine is not lit. This paired string is
+  // the honest state: counts are SET (they are what tiers.ts
+  // enforces the day the engine lights), but nothing is generated
+  // until then. Flip back to a capability claim only when the
+  // production seat + a completed render are proven.
+  'video.studioIntro': {
+    en: "Describe a scene and Anthony ASI makes the clip on our own house media engine. Honest state today: that engine isn't lit yet — the studio is wired and the daily counts are set (free plan 1 video a day, Premium 10), but until the engine lights up, a video request gets the warming-up state below, never a faked clip.",
+    es: 'Describe una escena y Anthony Asi hace el clip en nuestro propio motor de medios de la casa. Estado honesto hoy: ese motor aún no está encendido — el estudio está conectado y los conteos diarios están definidos (plan gratuito 1 video al día, Premium 10), pero hasta que el motor se encienda, una solicitud de video recibe el estado de calentamiento de abajo, nunca un clip fingido.',
   },
   'profile.open': { en: 'Agent profile', es: 'Perfil del agente' },
   'profile.title': { en: 'Agent Profile', es: 'Perfil del agente' },
@@ -227,6 +244,14 @@ const DICT = {
     es: 'Cuando tus Hormigas terminen trabajo, necesiten tu decisión o dejen un informe, aparecerá aquí. Dale al equipo su primer encargo.',
   },
   'feed.startChat': { en: 'Start a chat', es: 'Empezar un chat' },
+  /* ---- App family on Google Play (Oct 30, 2026) ---- */
+  'apps.feedTitle': { en: 'Our apps are on Google Play', es: 'Nuestras aplicaciones están en Google Play' },
+  'apps.feedBody': {
+    en: 'Anthony Asi and the whole Willow Rain family — flik Mobile, Crazy Town, Obsidian City, and Willow Rain Services — are live on Google Play. Free to install.',
+    es: 'Anthony Asi y toda la familia Willow Rain — flik Mobile, Crazy Town, Obsidian City y Willow Rain Services — ya están en Google Play. Instalación gratuita.',
+  },
+  'apps.sideTitle': { en: 'On Google Play', es: 'En Google Play' },
+  'apps.dismiss': { en: 'Dismiss', es: 'Descartar' },
   'feed.needsYou': { en: 'Needs your call', es: 'Necesita tu decisión' },
   'feed.taskDone': { en: 'Finished', es: 'Terminado' },
   'feed.taskRunning': { en: 'Working', es: 'Trabajando' },

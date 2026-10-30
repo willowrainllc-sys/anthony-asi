@@ -42,6 +42,7 @@ import {
   Cpu,
 } from 'lucide-react';
 import AntAvatar from './AntAvatar';
+import { PlaySidebarBlock } from './PlayFamily';
 import type { LinkType } from './Modals/LinksModal';
 import type { AuthUser } from '../lib/supabase';
 import type { Conversation } from '../types';
@@ -605,6 +606,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {item.label}
               </button>
             ))}
+            <PlaySidebarBlock />
             <button
               data-testid="nav-owner-deck"
               onClick={() => {

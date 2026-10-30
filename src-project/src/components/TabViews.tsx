@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { ArtifactItem, TaskItem } from '../lib/store';
 import { useLang } from '../lib/lang';
+import { PlayFeedCard } from './PlayFamily';
 
 /**
  * The four non-chat tab views (owner order Oct 25 2026 — the five-tab
@@ -104,6 +105,7 @@ export const FeedView: React.FC<{
   const { t } = useLang();
   return (
     <ViewShell title={t('feed.title')} sub={t('feed.sub')} testid="view-feed">
+      <PlayFeedCard />
       {items.length === 0 ? (
         <EmptyState
           testid="feed-empty"
