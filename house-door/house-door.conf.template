@@ -1,0 +1,11 @@
+[Interface]
+# Keep the PrivateKey line the WireGuard app generated on THIS Lenovo.
+PrivateKey = <from the WireGuard app - generated on the Lenovo, never sent anywhere>
+Address = 10.66.0.2/24
+
+[Peer]
+# House hub (cloud VM house-services-01) - LIVE + verified Nov 14, 2026.
+PublicKey = aETk8aATeLE/qKiXt09/6K6zcZaKQd83bXa3L7NYcyM=
+Endpoint = 34.10.199.46:51820
+AllowedIPs = 10.66.0.0/24
+PersistentKeepalive = 25
