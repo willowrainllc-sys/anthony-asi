@@ -18,10 +18,19 @@ function normalize(messages: Msg[]): Msg[] {
   const out: Msg[] = [{ role: "system", content: process.env.IDEAVO_SYSTEM_PROMPT || "You are Anthony Asi, a helpful AI companion. Answer directly and concisely unless asked for detail." }];
   for (const m of (messages || []).slice(-20)) {
     let c = m?.content;
-    if (Array.isArray(c)) c = c.map((p: any) => p?.text || "").join("\n");
+    if (Array.isArray(c)) c = c.map((p: any) => p?.text || p?.content || "").join("\n");
     if (typeof c === "string" && c.trim()) out.push({ role: m.role === "assistant" ? "assistant" : "user", content: c });
   }
   return out;
+}
+function extractText(j:any):string{
+  const c=j?.choices?.[0];
+  const vals=[c?.message?.content,c?.delta?.content,c?.text,j?.text,j?.content,j?.response,j?.message?.content];
+  for(const v of vals){
+    if(typeof v==="string"&&v.trim())return v;
+    if(Array.isArray(v)){const t=v.map((p:any)=>typeof p==="string"?p:(p?.text||p?.content||"")).join("");if(t.trim())return t;}
+  }
+  return "";
 }
 async function callProvider(url: string, model: string, messages: Msg[], key?: string): Promise<string> {
   const ctrl = new AbortController();
@@ -32,10 +41,19 @@ async function callProvider(url: string, model: string, messages: Msg[], key?: s
       headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) },
       body: JSON.stringify({ model, messages, stream: false }),
     });
+    const raw=await r.text();
     if (!r.ok) throw new Error(`${r.status}`);
-    const j: any = await r.json();
-    const text = j?.choices?.[0]?.message?.content;
-    if (typeof text !== "string" || !text.trim()) throw new Error("empty");
+    let text="";
+    try{text=extractText(JSON.parse(raw));}catch{
+      // Some providers return SSE even when stream:false; parse data: lines.
+      for(const line of raw.split(/\r?\n/)){
+        const s=line.trim(); if(!s.startsWith("data:"))continue;
+        const d=s.slice(5).trim(); if(!d||d==="[DONE]")continue;
+        try{text+=extractText(JSON.parse(d));}catch{}
+      }
+      if(!text.trim()&&raw.trim()&&!raw.trim().startsWith("<"))text=raw.trim();
+    }
+    if (!text.trim()) throw new Error("empty");
     return text;
   } finally { clearTimeout(t); }
 }
@@ -48,7 +66,7 @@ export async function chatCompletion(messages: Msg[]): Promise<{ text: string; e
   }
   let last: any;
   for (const p of FREE_PROVIDERS) {
-    try { return { text: await callProvider(p.url, p.model, msgs), engine: p.name, model: p.model }; }
+    try { const text=await callProvider(p.url, p.model, msgs); if(text.trim())return { text, engine: p.name, model: p.model }; }
     catch (e) { last = e; }
   }
   throw last || new Error("all providers failed");

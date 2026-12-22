@@ -18,12 +18,14 @@ export default async function handler(req: any, res: any) {
   if (!messages.length) return sendJson(res, 400, { error: "messages required" });
   try {
     const { text, engine, model } = await chatCompletion(messages);
+    if (!text?.trim()) throw new Error("empty");
     res.statusCode = 200;
     res.setHeader("content-type", "text/event-stream; charset=utf-8");
     res.setHeader("cache-control", "no-cache");
     res.setHeader("access-control-allow-origin", "*");
     res.setHeader("access-control-allow-headers", "content-type, authorization");
-    res.write(`data: ${JSON.stringify({ delta: text, engine, model })}\n\n`);
+    // Frontend reads e.text; delta/content kept for other clients.
+    res.write(`data: ${JSON.stringify({ text, delta: text, content: text, engine, model })}\n\n`);
     res.write("data: [DONE]\n\n");
     res.end();
   } catch {
