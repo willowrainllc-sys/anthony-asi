@@ -99,7 +99,7 @@ const FEED_THUMB: Record<FeedItem['kind'], string> = {
 
 
 const DEFAULT_FEED_PROMPT = "Make me a feed about my interests. Keep the tone clear and direct. Ensure it is quick to skim. Try to avoid clickbait.";
-interface TailoredCard { id:string; title:string; body:string; link:string; source:string; publishedAt:string; topic:string }
+interface TailoredCard { id:string; title:string; body:string; link:string; source:string; publishedAt:string; topic:string; media?:{image?:string;imageLabel?:string;video?:string;videoLabel?:string;poster?:string} }
 const TailoredFeed: React.FC = () => {
   const [prompt,setPrompt]=useState(()=>localStorage.getItem('asi-feed-prompt')||DEFAULT_FEED_PROMPT);
   const [draft,setDraft]=useState(prompt); const [editing,setEditing]=useState(false);
@@ -111,6 +111,7 @@ const TailoredFeed: React.FC = () => {
     setGenerating(false);};
   useEffect(()=>{void load(prompt);},[]);
   return (<section className="matte-card mb-4 rounded-3xl p-5" data-testid="tailored-feed">
+    <style>{`@keyframes asi-feed-zoom{from{transform:scale(1)}to{transform:scale(1.12) translate(-1.5%,1.5%)}}`}</style>
     <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">Your feed prompt</p>
     {editing?<textarea value={draft} onChange={e=>setDraft(e.target.value)} rows={4} aria-label="Feed prompt"
       className="mt-3 w-full rounded-xl border border-white/10 bg-black/30 p-3 text-[15px] text-white"/>:
@@ -128,6 +129,15 @@ const TailoredFeed: React.FC = () => {
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-3"><h3 className="text-[15px] font-bold leading-snug text-white">{c.title}</h3>
           <time className="shrink-0 text-[11px] text-slate-500">{timeLabel(Date.parse(c.publishedAt))}</time></div>
+          {c.media?.video?(<figure className="mt-2.5">
+            <video src={c.media.video} poster={c.media.poster||c.media.image} controls muted playsInline preload="metadata" aria-label={c.title} className="aspect-video w-full rounded-2xl bg-black object-cover"/>
+            <figcaption className="mt-1 text-[11px] text-slate-500">{c.media.videoLabel}</figcaption></figure>
+          ):c.media?.image?(<figure className="mt-2.5">
+            <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-white/5">
+              <img src={c.media.image} alt="" loading="lazy" className="h-full w-full object-cover [animation:asi-feed-zoom_14s_ease-in-out_infinite_alternate]"/>
+              <span className="absolute bottom-2 left-2 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-white">Animated preview</span>
+            </div>
+            <figcaption className="mt-1 text-[11px] text-slate-500">{c.media.imageLabel}</figcaption></figure>):null}
           {c.body?<p className="mt-1 text-[13px] leading-relaxed text-slate-400">{c.body}</p>:null}
           <p className="mt-1.5 text-[13px]"><span className="text-slate-500">{c.source} · {c.topic} · </span>
           <a href={c.link} target="_blank" rel="noreferrer" className="font-semibold text-royal-300 hover:underline">Read source</a></p>
