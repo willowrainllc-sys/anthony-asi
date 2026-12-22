@@ -1,5 +1,5 @@
 // Vercel Function: GET /api/health
-import { ideavoConfig } from './_ideavo';
+import { ideavoConfig } from './_ideavo.js';
 
 export default function handler(req: any, res: any) {
   const ideavo = ideavoConfig();

@@ -4,7 +4,7 @@
 // frames terminated by `data: [DONE]`, so the UI reader is unchanged.
 // Without IDEAVO_API_KEY it answers with a clear setup frame instead of
 // breaking the stream; Gemini fallback stays on the Netlify backend.
-import { streamIdeavoChat, ideavoConfig } from '../_ideavo';
+import { streamIdeavoChat, ideavoConfig } from '../_ideavo.js';
 
 export const config = { maxDuration: 60 };
 

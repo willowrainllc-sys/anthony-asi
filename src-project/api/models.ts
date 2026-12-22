@@ -1,6 +1,6 @@
 // Vercel Function: GET /api/models — same model system as Anthony
 // Uncensored (DeepSeek V4.1 Flash via Ideavo), plus ASI Gemini fallbacks.
-import { ideavoConfig } from './_ideavo';
+import { ideavoConfig } from './_ideavo.js';
 
 export default function handler(req: any, res: any) {
   const ideavo = ideavoConfig();
