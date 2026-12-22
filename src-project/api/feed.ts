@@ -32,13 +32,24 @@ async function commons(topic:string,kind:string){
     return /image\/(jpeg|png|webp)/.test(ii.mime||"")&&ii.thumburl?[{url:ii.thumburl}]:[];});
   }catch{return[];}
 }
+
+async function wikiImages(topic:string){
+  try{const u=new URL("https://en.wikipedia.org/w/api.php");
+  u.search=new URLSearchParams({action:"query",generator:"search",gsrsearch:topic,gsrlimit:"8",
+    prop:"pageimages",piprop:"thumbnail",pithumbsize:"800",format:"json"}).toString();
+  const r=await fetch(u,{headers:{"user-agent":"AnthonyFeed/1.0 (willow.rain.llc@gmail.com)"},signal:AbortSignal.timeout(8000)});
+  if(!r.ok)return[];const d:any=await r.json();
+  return (Object.values(d?.query?.pages||{}) as any[]).sort((a,b)=>(a.index||0)-(b.index||0))
+    .flatMap((pg:any)=>pg.thumbnail?.source?[{url:pg.thumbnail.source}]:[]);
+  }catch{return[];}
+}
 function hash(s:string){let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;return h;}
 async function enrich(cards:any[]){
   const topics=[...new Set(cards.map(c=>c.topic))].slice(0,5);const pool=new Map();
-  await Promise.all(topics.map(async t=>{const[images,videos]=await Promise.all([commons(t,"bitmap"),commons(t,"video")]);pool.set(t,{images,videos});}));
+  await Promise.all(topics.map(async t=>{const[ci,videos]=await Promise.all([commons(t,"bitmap"),commons(t,"video")]);const images=ci.length?ci:await wikiImages(t);pool.set(t,{images,videos});}));
   const used=new Map();
   return cards.map(c=>{const media={...(c.media||{})};const p=pool.get(c.topic);const n=used.get(c.topic)||0;used.set(c.topic,n+1);
-    if(!media.image&&p?.images.length){media.image=p.images[n%p.images.length].url;media.imageLabel="Matching image · Wikimedia Commons";}
+    if(!media.image&&p?.images.length){media.image=p.images[n%p.images.length].url;media.imageLabel="Matching image · Wikimedia";}
     if(!media.image){media.image=`https://image.pollinations.ai/prompt/${encodeURIComponent(c.title+" editorial photo, no text")}?width=800&height=450&nologo=true&seed=${hash(c.id)%100000}`;media.imageLabel="Generated image · Sana";}
     if(!media.video&&p?.videos.length&&n%3===0){const v=p.videos[Math.floor(n/3)%p.videos.length];media.video=v.url;media.poster=v.poster||media.image;media.videoLabel="Matching video · Wikimedia Commons";}
     return{...c,media};});
