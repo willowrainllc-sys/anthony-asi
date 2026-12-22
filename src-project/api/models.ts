@@ -1,23 +1,12 @@
-// Vercel Function: GET /api/models — same model system as Anthony
-// Uncensored (DeepSeek V4.1 Flash via Ideavo), plus ASI Gemini fallbacks.
-import { ideavoConfig } from './_ideavo.js';
-
+import { engineName, hasApiKey, IDEAVO_MODEL, FREE_PROVIDERS, sendJson } from "./_ideavo.js";
 export default function handler(req: any, res: any) {
-  const ideavo = ideavoConfig();
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.status(200).json({
-    ok: true,
-    backend: ideavo.hasApiKey ? 'ready' : 'offline',
+  if (req.method === "OPTIONS") return sendJson(res, 200, { ok: true });
+  return sendJson(res, 200, {
+    ok: true, backend: "online", engine: engineName(),
     models: [
-      {
-        id: ideavo.model,
-        name: 'DeepSeek V4.1 Flash',
-        provider: 'ideavo',
-        status: ideavo.hasApiKey ? 'ready' : 'offline',
-      },
-      { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash', provider: 'gemini', status: 'fallback' },
-      { id: 'gemini-2.5-pro', name: 'Gemini 2.5 Pro', provider: 'gemini', status: 'fallback' },
-      { id: 'gemini-2.5-flash-lite', name: 'Gemini 2.5 Flash Lite', provider: 'gemini', status: 'fallback' },
+      { id: IDEAVO_MODEL, name: "DeepSeek V4.1 Flash", provider: hasApiKey() ? "ideavo" : "keyless-fallback", status: "online" },
+      ...FREE_PROVIDERS.map((p) => ({ id: p.model, name: p.model, provider: p.name, status: "fallback" })),
+      { id: "gemini-2.5-flash", name: "Gemini 2.5 Flash", provider: "gemini", status: "fallback" },
     ],
   });
 }

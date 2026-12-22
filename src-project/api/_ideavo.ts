@@ -1,108 +1,63 @@
-// Anthony Uncensored backend, ported to Anthony ASI.
-// Same provider/model/system wiring as anthony-uncensored
-// (src/app/api/chat/route.ts + src/lib/system.ts): OpenAI-compatible
-// Ideavo endpoint, streaming chat completions, env-driven system prompt.
-// Env NAMES only here; values live in the deployment environment:
-//   IDEAVO_API_KEY, IDEAVO_BASE_URL, IDEAVO_MODEL,
-//   IDEAVO_SYSTEM_NAME, IDEAVO_SYSTEM_TAGLINE, IDEAVO_SYSTEM_PROMPT
-// ASI keeps its own persona by default (passed in by the caller);
-// IDEAVO_SYSTEM_PROMPT overrides it, exactly like Uncensored.
-
-export const IDEAVO_DEFAULT_BASE_URL = 'https://pulse.ideavo.ai/v1';
-export const IDEAVO_DEFAULT_MODEL = 'deepseek/deepseek-v4.1-flash-1017';
-
-export function ideavoConfig() {
-  return {
-    baseUrl: (process.env.IDEAVO_BASE_URL || IDEAVO_DEFAULT_BASE_URL).replace(/\/$/, ''),
-    model: process.env.IDEAVO_MODEL || IDEAVO_DEFAULT_MODEL,
-    hasApiKey: Boolean(process.env.IDEAVO_API_KEY),
-    systemName: process.env.IDEAVO_SYSTEM_NAME?.trim() || 'Anthony Asi',
-    systemTagline: process.env.IDEAVO_SYSTEM_TAGLINE?.trim() || 'DeepSeek V4.1 Flash · streaming chat',
-  };
+// Anthony ASI chat engine: Ideavo/DeepSeek primary when IDEAVO_API_KEY is set,
+// otherwise the same keyless fallback chain as Anthony Uncensored (cc4d669).
+// No secret values in code; keyless providers are called with no key.
+export const IDEAVO_BASE_URL = process.env.IDEAVO_BASE_URL || "https://pulse.ideavo.ai/v1";
+export const IDEAVO_MODEL = process.env.IDEAVO_MODEL || "deepseek/deepseek-v4.1-flash-1017";
+export const hasApiKey = () => Boolean(process.env.IDEAVO_API_KEY);
+export const engineName = () => (hasApiKey() ? "ideavo" : "keyless-fallback");
+export const FREE_PROVIDERS = [
+  { name: "kilo", url: "https://ai-gateway.kilo.ai/api/v1/chat/completions", model: "kilo-auto/free" },
+  { name: "ovh-deepseek", url: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions", model: "DeepSeek-V4.1-Flash-1017" },
+  { name: "ovh-gpt-oss", url: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions", model: "gpt-oss-120b" },
+  { name: "llm7", url: "https://api.llm7.io/v1/chat/completions", model: "gpt-oss:20b" },
+  { name: "keylessai", url: "https://keylessai.thryx.workers.dev/v1/chat/completions", model: "gpt-4o-mini" },
+  { name: "pollinations", url: "https://text.pollinations.ai/openai", model: "openai-fast" },
+];
+type Msg = { role: string; content: any };
+function normalize(messages: Msg[]): Msg[] {
+  const out: Msg[] = [{ role: "system", content: process.env.IDEAVO_SYSTEM_PROMPT || "You are Anthony Asi, a helpful AI companion. Answer directly and concisely unless asked for detail." }];
+  for (const m of (messages || []).slice(-20)) {
+    let c = m?.content;
+    if (Array.isArray(c)) c = c.map((p: any) => p?.text || "").join("\n");
+    if (typeof c === "string" && c.trim()) out.push({ role: m.role === "assistant" ? "assistant" : "user", content: c });
+  }
+  return out;
 }
-
-export interface IdeavoMessage {
-  role: string;
-  content?: string;
-  image?: { data?: string; mimeType?: string };
-}
-
-/**
- * Stream a chat completion from the Ideavo backend.
- * Calls onText for each delta. Returns true only if at least one
- * non-empty delta arrived; false lets the caller fall through to the
- * existing Gemini / composed fallback ladder untouched.
- * Text-only: messages with images are left to the Gemini path.
- */
-export async function streamIdeavoChat(opts: {
-  messages: IdeavoMessage[];
-  persona: string;
-  onText: (text: string) => void;
-}): Promise<boolean> {
-  const apiKey = process.env.IDEAVO_API_KEY;
-  if (!apiKey) return false;
-  if (opts.messages.some((m) => m.image?.data)) return false;
-
-  const { baseUrl, model } = ideavoConfig();
-  const systemPrompt = process.env.IDEAVO_SYSTEM_PROMPT?.trim() || opts.persona;
-  const messages = [
-    { role: 'system', content: systemPrompt },
-    ...opts.messages
-      .filter((m) => typeof m.content === 'string' && m.content.length > 0)
-      .map((m) => ({
-        role: m.role === 'assistant' || m.role === 'model' ? 'assistant' : 'user',
-        content: String(m.content).slice(0, 12000),
-      })),
-  ];
-  if (messages.length < 2) return false;
-
-  let upstream: Response;
+async function callProvider(url: string, model: string, messages: Msg[], key?: string): Promise<string> {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 45000);
   try {
-    upstream = await fetch(`${baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ model, stream: true, temperature: 0.7, messages }),
+    const r = await fetch(url, {
+      method: "POST", signal: ctrl.signal,
+      headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) },
+      body: JSON.stringify({ model, messages, stream: false }),
     });
-  } catch {
-    return false;
+    if (!r.ok) throw new Error(`${r.status}`);
+    const j: any = await r.json();
+    const text = j?.choices?.[0]?.message?.content;
+    if (typeof text !== "string" || !text.trim()) throw new Error("empty");
+    return text;
+  } finally { clearTimeout(t); }
+}
+export async function chatCompletion(messages: Msg[]): Promise<{ text: string; engine: string; model: string }> {
+  const msgs = normalize(messages);
+  const key = process.env.IDEAVO_API_KEY;
+  if (key) {
+    try { return { text: await callProvider(`${IDEAVO_BASE_URL.replace(/\/$/, "")}/chat/completions`, IDEAVO_MODEL, msgs, key), engine: "ideavo", model: IDEAVO_MODEL }; }
+    catch { /* fall through to keyless chain */ }
   }
-  if (!upstream.ok || !upstream.body) return false;
-
-  const reader = upstream.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-  let sentAny = false;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop() ?? '';
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed.startsWith('data:')) continue;
-        const payload = trimmed.slice(5).trim();
-        if (!payload || payload === '[DONE]') continue;
-        let parsed: any;
-        try {
-          parsed = JSON.parse(payload);
-        } catch {
-          continue;
-        }
-        if (parsed?.error?.message) return sentAny;
-        const text = parsed?.choices?.[0]?.delta?.content;
-        if (typeof text === 'string' && text) {
-          opts.onText(text);
-          sentAny = true;
-        }
-      }
-    }
-  } catch {
-    return sentAny;
+  let last: any;
+  for (const p of FREE_PROVIDERS) {
+    try { return { text: await callProvider(p.url, p.model, msgs), engine: p.name, model: p.model }; }
+    catch (e) { last = e; }
   }
-  return sentAny;
+  throw last || new Error("all providers failed");
+}
+export function sendJson(res: any, status: number, obj: any) {
+  res.statusCode = status;
+  res.setHeader("content-type", "application/json; charset=utf-8");
+  res.setHeader("access-control-allow-origin", "*");
+  res.setHeader("access-control-allow-headers", "content-type, authorization");
+  res.setHeader("access-control-allow-methods", "GET, POST, OPTIONS");
+  res.end(JSON.stringify(obj));
 }
