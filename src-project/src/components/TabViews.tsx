@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   BellRing,
   CheckCircle2,
@@ -97,6 +97,45 @@ const FEED_THUMB: Record<FeedItem['kind'], string> = {
   artifact: '/images/emoji/type-doc.png',
 };
 
+
+const DEFAULT_FEED_PROMPT = "Make me a feed about my interests. Keep the tone clear and direct. Ensure it is quick to skim. Try to avoid clickbait.";
+interface TailoredCard { id:string; title:string; body:string; link:string; source:string; publishedAt:string; topic:string }
+const TailoredFeed: React.FC = () => {
+  const [prompt,setPrompt]=useState(()=>localStorage.getItem('asi-feed-prompt')||DEFAULT_FEED_PROMPT);
+  const [draft,setDraft]=useState(prompt); const [editing,setEditing]=useState(false);
+  const [cards,setCards]=useState<TailoredCard[]>([]); const [topics,setTopics]=useState<string[]>([]);
+  const [generating,setGenerating]=useState(true);
+  const load=async(p:string)=>{setGenerating(true);
+    try{const r=await fetch(`/api/feed?prompt=${encodeURIComponent(p)}`);const d=await r.json();
+      setCards(d.cards||[]);setTopics(d.topics||[]);}catch{setCards([]);}
+    setGenerating(false);};
+  useEffect(()=>{void load(prompt);},[]);
+  return (<section className="matte-card mb-4 rounded-3xl p-5" data-testid="tailored-feed">
+    <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">Your feed prompt</p>
+    {editing?<textarea value={draft} onChange={e=>setDraft(e.target.value)} rows={4} aria-label="Feed prompt"
+      className="mt-3 w-full rounded-xl border border-white/10 bg-black/30 p-3 text-[15px] text-white"/>:
+      <p className="mt-3 text-[16px] leading-relaxed text-white">{prompt}</p>}
+    {topics.length?<p className="mt-2 text-[12px] text-slate-400">Tailored to: {topics.join(' · ')}</p>:null}
+    <div className="mt-4 flex justify-end gap-2">
+      <button type="button" onClick={()=>{setDraft(prompt);setEditing(v=>!v);}}
+        className="min-h-[44px] rounded-full border border-white/15 px-5 font-semibold text-white cursor-pointer">{editing?'Cancel':'Edit'}</button>
+      <button type="button" disabled={generating} onClick={()=>{const p=editing?draft:prompt;setPrompt(p);localStorage.setItem('asi-feed-prompt',p);setEditing(false);void load(p);}}
+        className="royal-send-btn min-h-[44px] rounded-full px-5 font-bold text-white cursor-pointer disabled:opacity-70">{generating?'Generating…':editing?'Save & generate':'Generate'}</button>
+    </div>
+    <div className="mt-2 divide-y divide-white/10">
+      {cards.map(c=>(<article key={c.id} className="flex gap-3 py-4">
+        <div aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/5 text-lg font-bold text-royal-300">{c.source.charAt(0).toUpperCase()}</div>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-3"><h3 className="text-[15px] font-bold leading-snug text-white">{c.title}</h3>
+          <time className="shrink-0 text-[11px] text-slate-500">{timeLabel(Date.parse(c.publishedAt))}</time></div>
+          {c.body?<p className="mt-1 text-[13px] leading-relaxed text-slate-400">{c.body}</p>:null}
+          <p className="mt-1.5 text-[13px]"><span className="text-slate-500">{c.source} · {c.topic} · </span>
+          <a href={c.link} target="_blank" rel="noreferrer" className="font-semibold text-royal-300 hover:underline">Read source</a></p>
+        </div></article>))}
+      {!generating&&cards.length===0?<p className="py-4 text-[13px] text-slate-400">No stories matched yet. Edit your prompt with topics you follow, then generate again.</p>:null}
+    </div></section>);
+};
+
 export const FeedView: React.FC<{
   items: FeedItem[];
   onOpenItem: (item: FeedItem) => void;
@@ -105,6 +144,7 @@ export const FeedView: React.FC<{
   const { t } = useLang();
   return (
     <ViewShell title={t('feed.title')} sub={t('feed.sub')} testid="view-feed">
+      <TailoredFeed />
       <PlayFeedCard />
       {items.length === 0 ? (
         <EmptyState
