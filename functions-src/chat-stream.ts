@@ -21,6 +21,7 @@
 //     with sources, then the built-in response engine. Persona refusals of
 //     general questions are not part of any path.
 import { DEFAULT_PERSONA, generateAnthonyAsiResponse, getAI, jsonResponse, CORS_HEADERS, corsPreflightResponse } from './lib';
+import { streamIdeavoChat } from './ideavo';
 import { browseUrl, parseTargetUrl } from './browse-core';
 import { checkConnector, CONNECTOR_NAMES, isConnectorName, ConnectorName, ConnectorStatus } from './connectors-core';
 import {
@@ -199,6 +200,39 @@ export default async (req: Request): Promise<Response> => {
         const lines = toolOutcomes.map((t) => `- **${t.name}** — ${t.summary}`);
         return `I ran my tools on that just now. Here's what came back:\n\n${lines.join('\n')}\n\nWant me to dig deeper into any of these?`;
       };
+
+      /* ------------- Anthony Uncensored backend (Ideavo / DeepSeek) -------------
+       * Primary chat engine, cloned from anthony-uncensored: same provider,
+       * model and env-driven system wiring. ASI persona + live tool context
+       * ride along as the system prompt, and the wire format is unchanged
+       * ({text} SSE frames), so the chat UI contract does not move.
+       * Any failure (no key, upstream down, image turn) falls through to
+       * the existing Gemini path and composed fallback ladder below. */
+      if (!hasImage) {
+        const ideavoOk = await streamIdeavoChat({
+          messages,
+          persona: answerPersona,
+          onText: sendText,
+        }).catch(() => false);
+        if (ideavoOk) {
+          const entries: [string, string][] = [];
+          if (weatherData) {
+            entries.push([OPEN_METEO_URL, `Open-Meteo — weather for ${weatherData.label}`]);
+          }
+          for (const t of toolOutcomes) {
+            if (t.sourceUrl) entries.push([t.sourceUrl, t.sourceTitle || t.sourceUrl]);
+          }
+          if (entries.length > 0) {
+            const list = entries
+              .slice(0, 5)
+              .map(([uri, title]) => `- [${title}](${uri})`)
+              .join('\n');
+            sendText(`\n\n**Sources:**\n${list}`);
+          }
+          finish();
+          return;
+        }
+      }
 
       const ai = getAI();
       if (ai) {

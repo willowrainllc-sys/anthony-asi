@@ -231,7 +231,7 @@ function AppShell() {
     }
     return {
       persona: DEFAULT_PERSONA,
-      model: 'gemini-2.5-flash',
+      model: 'deepseek/deepseek-v4.1-flash-1017',
       webSearch: false,
       autoSpeak: false,
       ttsProvider: 'gemini',

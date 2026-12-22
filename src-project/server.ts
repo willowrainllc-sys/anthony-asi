@@ -4,6 +4,7 @@ import { createServer as createViteServer } from 'vite';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
+import { streamIdeavoChat, ideavoConfig } from '../functions-src/ideavo';
 
 dotenv.config();
 
@@ -407,10 +408,14 @@ async function startServer() {
 
   // Health check endpoint
   app.get('/api/health', (_req, res) => {
+    const ideavo = ideavoConfig();
     res.json({
       status: 'ok',
       assistant: 'Anthony Asi',
-      hasApiKey: Boolean(process.env.GEMINI_API_KEY),
+      engine: ideavo.hasApiKey ? 'ideavo' : 'gemini-fallback',
+      engineSeated: ideavo.hasApiKey,
+      model: ideavo.model,
+      hasApiKey: ideavo.hasApiKey || Boolean(process.env.GEMINI_API_KEY),
       timestamp: new Date().toISOString(),
     });
   });
@@ -485,6 +490,22 @@ async function startServer() {
       res.write('data: [DONE]\n\n');
       res.end();
       return;
+    }
+
+    // Anthony Uncensored backend (Ideavo / DeepSeek) — primary engine,
+    // cloned from anthony-uncensored. Same SSE {text} wire format;
+    // failure falls through to Gemini + composed fallback unchanged.
+    if (!hasImage) {
+      const ideavoOk = await streamIdeavoChat({
+        messages,
+        persona,
+        onText: (text) => res.write(`data: ${JSON.stringify({ text })}\n\n`),
+      }).catch(() => false);
+      if (ideavoOk) {
+        res.write('data: [DONE]\n\n');
+        res.end();
+        return;
+      }
     }
 
     if (process.env.GEMINI_API_KEY) {

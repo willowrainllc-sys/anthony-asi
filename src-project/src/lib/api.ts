@@ -3,17 +3,18 @@
  *
  * The app is served from two origins:
  *   - anthony-asi.netlify.app — the Netlify site, where the functions live.
- *   - anthonyasi.com — a Vercel project serving the same static build; it
- *     has NO serverless functions, so relative /api/* calls there would
- *     hit the SPA fallback and fail.
- * Everywhere except the Netlify origin (and local dev), API calls are
- * pointed at the Netlify origin, whose functions answer with CORS headers.
- * On the Netlify origin itself nothing changes — calls stay relative.
+ *   - anthonyasi.com — production origin; Netlify functions answer /api/*
+ *     there (chat now runs the Anthony Uncensored Ideavo backend), and
+ *     the Vercel build carries api/chat/stream + api/health + api/models.
+ * Relative calls on production/local; other origins (Vercel previews)
+ * point at anthonyasi.com, whose functions answer with CORS headers.
+ * NOTE: anthony-asi.netlify.app 301-redirects to anthonyasi.com, so it
+ * must never be the API origin for POST chat streams.
  */
 
 import { getAccessToken } from './supabase';
 
-export const API_ORIGIN = 'https://anthony-asi.netlify.app';
+export const API_ORIGIN = 'https://anthonyasi.com';
 
 /* --------------------- Tier usage (server-resolved) ---------------------
  * The server resolves the caller's tier from the Supabase session token
@@ -45,6 +46,8 @@ export function apiUrl(path: string): string {
   if (typeof window === 'undefined') return path;
   const host = window.location.hostname;
   if (
+    host === 'anthonyasi.com' ||
+    host === 'www.anthonyasi.com' ||
     host === 'anthony-asi.netlify.app' ||
     host === 'localhost' ||
     host === '127.0.0.1' ||

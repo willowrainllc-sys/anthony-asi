@@ -124,12 +124,20 @@ export function modelShortLabel(model: string | undefined | null): string {
     case 'gemini-2.5-flash-lite':
       return 'Asi Lite';
     case 'gemini-2.5-flash':
+      return 'Asi Fast';
+    case 'deepseek/deepseek-v4.1-flash-1017':
     default:
       return 'Asi Fast';
   }
 }
 
 export const AVAILABLE_MODELS = [
+  {
+    id: 'deepseek/deepseek-v4.1-flash-1017',
+    name: 'DeepSeek V4.1 Flash',
+    tag: 'Recommended',
+    description: 'Anthony Uncensored backend — same model and system, streaming chat.',
+  },
   {
     id: 'gemini-2.5-flash',
     name: 'Gemini 2.5 Flash',
