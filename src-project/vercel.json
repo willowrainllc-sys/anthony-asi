@@ -79,6 +79,26 @@
     {
       "source": "/api/billing/config",
       "destination": "/api/restore?r=billing-config"
+    },
+    {
+      "source": "/icons/icon-144.png",
+      "destination": "/api/restore?r=app-icon&size=144"
+    },
+    {
+      "source": "/icons/icon-180.png",
+      "destination": "/api/restore?r=app-icon&size=180"
+    },
+    {
+      "source": "/icons/icon-192.png",
+      "destination": "/api/restore?r=app-icon&size=192"
+    },
+    {
+      "source": "/icons/icon-512.png",
+      "destination": "/api/restore?r=app-icon&size=512"
+    },
+    {
+      "source": "/icons/icon-maskable-512.png",
+      "destination": "/api/restore?r=app-icon&size=maskable"
     }
   ]
 }
