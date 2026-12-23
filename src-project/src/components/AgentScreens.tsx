@@ -566,6 +566,7 @@ export const BrowserScreen: React.FC<
 /* ============================== CONNECTORS =============================== */
 
 const SERVICES: { id: string; label: string; blurb: string }[] = [
+  { id: 'obscura', label: 'Obscura AI Browser', blurb: 'Team AI browser — authorized/public only, robots obeyed, no stealth.' },
   { id: 'shopify', label: 'Shopify', blurb: 'The hub store — catalog, orders, money in.' },
   { id: 'printful', label: 'Printful', blurb: 'Print-on-demand fulfillment for the catalog.' },
   { id: 'square', label: 'Square', blurb: 'Invoicing + the online store locations.' },
