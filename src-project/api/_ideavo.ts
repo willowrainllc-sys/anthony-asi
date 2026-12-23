@@ -4,10 +4,13 @@
 export const IDEAVO_BASE_URL = process.env.IDEAVO_BASE_URL || "https://pulse.ideavo.ai/v1";
 export const IDEAVO_MODEL = process.env.IDEAVO_MODEL || "deepseek/deepseek-v4.1-flash-1017";
 export const hasApiKey = () => Boolean(process.env.IDEAVO_API_KEY);
-export const engineName = () => (hasApiKey() ? "ideavo" : "keyless-fallback");
+export const engineName = () => (process.env.OPENUNCENSORED_API_KEY ? "openuncensored" : process.env.CHUTES_API_KEY ? "chutes" : hasApiKey() ? "ideavo" : "keyless-fallback");
+export const AUTO_MODEL = "deepseek-v4.1-flash-1214-uncensored";
+export const hasUncensoredKey = () => Boolean(process.env.OPENUNCENSORED_API_KEY || process.env.CHUTES_API_KEY);
+// Honest fallback only if Auto #1 unavailable: stock DeepSeek first.
 export const FREE_PROVIDERS = [
-  { name: "kilo", url: "https://ai-gateway.kilo.ai/api/v1/chat/completions", model: "kilo-auto/free" },
   { name: "ovh-deepseek", url: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions", model: "DeepSeek-V4.1-Flash-1017" },
+  { name: "kilo", url: "https://ai-gateway.kilo.ai/api/v1/chat/completions", model: "kilo-auto/free" },
   { name: "ovh-gpt-oss", url: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions", model: "gpt-oss-120b" },
   { name: "llm7", url: "https://api.llm7.io/v1/chat/completions", model: "gpt-oss:20b" },
   { name: "keylessai", url: "https://keylessai.thryx.workers.dev/v1/chat/completions", model: "gpt-4o-mini" },
@@ -59,6 +62,16 @@ async function callProvider(url: string, model: string, messages: Msg[], key?: s
 }
 export async function chatCompletion(messages: Msg[]): Promise<{ text: string; engine: string; model: string }> {
   const msgs = normalize(messages);
+  // Auto #1 period: DeepSeek V4.1 Flash 1214 Uncensored.
+  if (process.env.OPENUNCENSORED_API_KEY) {
+    try { return { text: await callProvider(`${(process.env.OPENUNCENSORED_BASE_URL || "https://api.openuncensored.com/v1").replace(/\/$/, "")}/chat/completions`, process.env.OPENUNCENSORED_MODEL || AUTO_MODEL, msgs, process.env.OPENUNCENSORED_API_KEY), engine: "openuncensored", model: process.env.OPENUNCENSORED_MODEL || AUTO_MODEL }; }
+    catch { /* honest fallback below */ }
+  }
+  if (process.env.CHUTES_API_KEY) {
+    const m = "dealignai/DeepSeek-V4.1-Flash-1214-UNCENSORED-TEE";
+    try { return { text: await callProvider("https://llm.chutes.ai/v1/chat/completions", m, msgs, process.env.CHUTES_API_KEY), engine: "chutes", model: m }; }
+    catch { /* honest fallback below */ }
+  }
   const key = process.env.IDEAVO_API_KEY;
   if (key) {
     try { return { text: await callProvider(`${IDEAVO_BASE_URL.replace(/\/$/, "")}/chat/completions`, IDEAVO_MODEL, msgs, key), engine: "ideavo", model: IDEAVO_MODEL }; }
