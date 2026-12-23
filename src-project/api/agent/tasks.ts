@@ -1,0 +1,1 @@
+export default function handler(req,res){if(req.method==='GET')return res.status(200).json({store:'none',tasks:[]});return res.status(501).json({error:'Agent task runner is not wired on this deployment yet'})}
