@@ -92,6 +92,31 @@ const strip = (s) => s.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ')
   .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
   .replace(/\s+/g, ' ').trim();
 
+
+async function obscuraBrowse(raw) {
+  const endpoint = process.env.OBSCURA_MCP_URL?.trim();
+  if (!endpoint) return null;
+  const u = publicUrl(raw || ''); if (!u) return { error: 'Only public http(s) URLs can be read' };
+  if (!(await robotsAllowed(u))) return { error: 'Blocked by robots.txt — authorized/public reading only' };
+  const call = async (name, args) => {
+    const r = await fetch(endpoint, { method: 'POST', signal: AbortSignal.timeout(30000),
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream',
+        ...(process.env.OBSCURA_MCP_TOKEN ? { authorization: `Bearer ${process.env.OBSCURA_MCP_TOKEN}` } : {}) },
+      body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method: 'tools/call', params: { name, arguments: args } }) });
+    const t = await r.text(); const line = t.split(/\r?\n/).find((l) => l.startsWith('data:'))?.slice(5) || t;
+    return JSON.parse(line)?.result;
+  };
+  await call('browser_navigate', { url: u.href });
+  const snap = await call('browser_snapshot', {}).catch(() => null);
+  const shot = await call('browser_screenshot', {}).catch(() => null);
+  const text = (snap?.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('\n');
+  const img = (shot?.content || []).find((c) => c.type === 'image');
+  return { ok: true, url: u.href, title: u.host, description: '', og: {}, text: text.slice(0, 12000),
+    truncated: text.length > 12000, links: [], images: [], price: null, framing: 'unknown', status: 200,
+    via: 'obscura', screenshot: img ? `data:${img.mimeType || 'image/png'};base64,${img.data}` : undefined,
+    browser: { engine: 'obscura', mode: 'authorized/public only', stealth: false, robots: 'obeyed' } };
+}
+
 async function readPage(raw) {
   const u = publicUrl(raw || '');
   if (!u) return { error: 'Only public http(s) URLs can be read' };
@@ -138,7 +163,7 @@ async function readPage(raw) {
     price,
     framing,
     status: r.status,
-    via: process.env.OBSCURA_MCP_URL ? 'obscura-team-host-configured' : 'stripped-reader',
+    via: 'stripped-reader',
     browser: { engine: 'obscura-stripped', mode: 'authorized/public only', stealth: false, robots: 'obeyed' },
   };
 }
@@ -147,7 +172,7 @@ export default async function handler(req, res) {
   const r = String(req.query?.r || '');
   if (r === 'fetch-url' || r === 'browse') {
     if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'POST only' });
-    const page = await readPage(req.body?.url || '').catch(() => null);
+    const page = (await obscuraBrowse(req.body?.url || '').catch(() => null)) || await readPage(req.body?.url || '').catch(() => null);
     if (!page || page.error || !page.text) {
       return res.status(422).json({ ok: false, error: page?.error || 'Could not read that page' });
     }

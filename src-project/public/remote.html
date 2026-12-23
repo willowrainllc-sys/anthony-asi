@@ -1,0 +1,8 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Anthony ASI Remote · Obscura</title></head>
+<body style="font:16px system-ui;max-width:720px;margin:40px auto;padding:20px">
+<h1>🌐 Anthony ASI Browser · Obscura</h1>
+<p>Remote parity: Obscura runs on the team tower (authorized/public/own only, robots obeyed, no stealth). Seat <code>OBSCURA_MCP_URL</code> + <code>OBSCURA_MCP_TOKEN</code> in Vercel, redeploy, then chat browse shows the live preview card with screenshot.</p>
+<p>Until the team host is seated, ASI honestly uses the stripped reader — no fake Obscura claim.</p>
+<label>URL <input id="u" value="https://example.com/" style="width:100%;padding:10px"></label>
+<button onclick="AnthonyObscura.open(document.getElementById('u').value)" style="margin-top:12px;padding:12px 18px">Open browser</button>
+<script src="/assets/obscura-browser.js"></script></body></html>
