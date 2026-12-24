@@ -22,9 +22,9 @@ async function getPage() {
   return page;
 }
 async function snap(p: any) {
-  const base64 = await p.screenshot({ type: "png" }).then((b: any) => Buffer.from(b).toString("base64"));
+  const base64 = await p.screenshot({ type: "jpeg", quality: 72 }).then((b: any) => Buffer.from(b).toString("base64"));
   const text = await p.evaluate(() => document.body?.innerText?.slice(0, 4000) || "");
-  return { url: p.url(), title: await p.title(), base64, text, driver };
+  return { url: p.url(), title: await p.title(), base64, text, driver, width: 1280, height: 800, format: "jpeg" };
 }
 export default async function handler(req: any, res: any) {
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -36,7 +36,7 @@ export default async function handler(req: any, res: any) {
     const args = body.args || body;
     if (name === "browser_takeover" || name === "takeover") { driver = "user"; return res.json({ ok: true, result: { driver, status: "You're driving" } }); }
     if (name === "browser_handback" || name === "handback") { driver = "agent"; const p = await getPage(); return res.json({ ok: true, result: await snap(p) }); }
-    if (driver === "user" && !["browser_snapshot","browser_screenshot"].includes(name))
+    if (driver === "user" && args.actor !== "user" && !["browser_snapshot","browser_screenshot"].includes(name))
       return res.json({ ok: false, error: "paused: you are driving - hand it back" });
     const p = await getPage();
     if (name === "browser_navigate" || name === "navigate") {
@@ -44,6 +44,7 @@ export default async function handler(req: any, res: any) {
       await new Promise(r => setTimeout(r, 800));
     } else if (name === "browser_click" || name === "click") {
       if (args.url) await p.goto(safeUrl(args.url), { waitUntil: "domcontentloaded", timeout: 30000 });
+      if (typeof args.x === "number" && typeof args.y === "number") { await p.mouse.click(args.x, args.y); }
       const sel = args.selector;
       if (sel) await p.click(sel); else if (args.text) {
         const clicked = await p.evaluate((t: string) => {
@@ -61,7 +62,16 @@ export default async function handler(req: any, res: any) {
       await p.type(args.selector, String(args.value || ""));
       if (args.submit) { await p.keyboard.press("Enter"); await new Promise(r => setTimeout(r, 1500)); }
     } else if (name === "browser_scroll") {
-      await p.evaluate((y: number) => window.scrollBy(0, y), args.y || 600);
+      await p.evaluate((y: number) => window.scrollBy(0, y), args.dy ?? args.y ?? 600);
+      await new Promise(r => setTimeout(r, 350));
+    } else if (name === "browser_type" || name === "type") {
+      const t = await p.evaluate(() => (document.activeElement as any)?.type || "");
+      if (t === "password") throw new Error("password fields refused");
+      await p.keyboard.type(String(args.text || ""), { delay: 12 });
+      await new Promise(r => setTimeout(r, 350));
+    } else if (name === "browser_press" || name === "press") {
+      await p.keyboard.press(String(args.key || "Enter"));
+      await new Promise(r => setTimeout(r, 500));
     }
     return res.json({ ok: true, result: await snap(p) });
   } catch (e: any) {
