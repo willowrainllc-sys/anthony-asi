@@ -195,9 +195,9 @@ function browserCard(url){
  hb.onclick=async()=>{you=false;tw.textContent='✋ Take the wheel';try{await btool('browser_handback')}catch(e){}};
  msgs.appendChild(c);msgs.scrollTop=msgs.scrollHeight;return c}
 $('composer').onsubmit=async e=>{e.preventDefault();const t=$('input').value.trim();if(!t)return;$('input').value='';add(t,'me');
- const openM=t.match(/^(?:open|browse|go to|visit)\s+(\S+)/i);
+ const openM=t.match(/(?:open|browse|go to|visit)\s+((?:https?:\/\/)?[\w-]+(?:\.[\w-]+)+(?:\/\S*)?)/i)||t.match(/^((?:https?:\/\/)?[\w-]+(?:\.[\w-]+)+(?:\/\S*)?)$/i);
  if(openM){let u=openM[1];if(!/^https?:\/\//.test(u))u='https://'+u;const card=browserCard(u);const wait=add('Opening '+u+' …','ai');
-  try{const r=await btool('browser_navigate',{url:u});wait.textContent='Done — '+(r.title||r.url||u);const s=await btool('browser_screenshot');
+  try{const r=await btool('browser_navigate',{url:u});wait.textContent='Done — '+(r.title||r.url||u);const s=r.base64?r:await btool('browser_screenshot');
    const im=card.querySelector('img');im.src='data:image/png;base64,'+s.base64;im.style.display='block';card.querySelector('.bp b').style.display='none';card.querySelector('.bp p').style.display='none'}
   catch(err){wait.textContent='Browser worker is connecting — your session is queued and the card is ready. Open Browser sessions to watch it.'}return}
  const wait=add('Thinking…','ai');
@@ -229,8 +229,8 @@ function renderSessions(){const q=$('bssearch').value.toLowerCase(),f=$('bsfilte
  $('bscount2').textContent='Manage live, hosted browsers for agent work. '+sessions.length+' shown · '+sessions.length+' total'}
 $('bssearch').oninput=renderSessions;$('bsfilter').onchange=renderSessions;renderSessions();
 $('newsession').onclick=()=>{sessions.unshift(['chrome-'+Math.random().toString(36).slice(2,7),'Chromium · Headless: No','Live','now']);renderSessions();connectBrowser()};
-async function btool(name,args={}){const ep=localStorage.getItem('asi_browser_api')||'/api/browser';
- const r=await fetch(ep+'/tool',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,args:{...args,session:'asi-room'}})});
+async function btool(name,args={}){const ep=localStorage.getItem('asi_browser_api')||(API+'/api/browser');
+ const r=await fetch(ep,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({tool:name,...args,session:'asi-room'})});
  const j=await r.json();if(!j.ok)throw new Error(j.error||'browser offline');return j.result}
 async function shot(){const r=await btool('browser_screenshot');const im=$('shot');im.src='data:image/png;base64,'+r.base64;im.style.display='block';$('ph').style.display='none'}
 let bsTried=false;
@@ -246,4 +246,4 @@ $('bgo').onclick=async()=>{let u=$('burl').value.trim();if(!u)return;if(!/^https
 if(innerWidth<=820)$('brandsub').textContent='Agent';
 browserCard('https://example.com');
 const start=(location.hash||'#home').slice(1);go(['home','chat','feed','ideas','goals','library','browser','connectors'].includes(start)?start:'home');
-</script></body></html>
+</script><script>/*ASI-BROWSER-FIX-2*/if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister()))}if(window.caches){caches.keys().then(ks=>ks.forEach(k=>caches.delete(k)))}</script></body></html>
