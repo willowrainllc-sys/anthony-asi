@@ -1056,8 +1056,9 @@ form.addEventListener('submit',e=>{
  else if(/weather|forecast|temperature outside|rain today/i.test(t)){add(t,'me');locationCard(true)}
  else if(/^(create|save|add) (a )?task[: ]+(.+)$/i.test(t)){add(t,'me');const task=t.replace(/^(create|save|add) (a )?task[: ]+/i,'');
   fetch('/api/agent/tasks',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({type:'task',payload:{title:task}})}).then(r=>r.json()).then(j=>{
-   const d=card('✅ Task saved: <b>'+task.replace(/</g,'&lt;')+'</b> · status '+(j.task?j.task.status:'queued')+'<br><button class="chip" type="button">Approve task</button> <span></span>');
-   d.querySelector('button').onclick=()=>{d.querySelector('span').textContent='Approved ✓ — agent working it, I\'ll report back here.'};
+   const d=card('✅ Task saved: <b>'+task.replace(/</g,'&lt;')+'</b> · status '+(j.task?j.task.status:'queued')+(j.durable?'':' (memory until database seated)')+'<br><button class="chip" type="button" data-dec="allow">Approve task</button> <button class="chip" type="button" data-dec="deny">Deny</button> <span></span>');
+   d.querySelectorAll('button').forEach(b=>b.onclick=()=>{const st=d.querySelector('span');st.textContent='Saving decision…';
+    fetch('/api/agent/tasks',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'decide',id:j.task&&j.task.id,decision:b.dataset.dec})}).then(r=>r.json()).then(k=>{st.textContent=k.task?('Decision saved ✓ status '+k.task.status+(k.task.result?' — '+k.task.result:'')):(k.error||'Could not save decision')}).catch(()=>st.textContent='Could not save decision — try again')});
   }).catch(()=>say('Task noted: '+task+' — approve it and I\'ll work it.'))}
  else if(/^(my tasks|list tasks|show tasks|task list)\.?$/i.test(t)){add(t,'me');
   fetch('/api/agent/tasks').then(r=>r.json()).then(j=>say('Tasks: '+((j.tasks||[]).length?(j.tasks.map(x=>x.payload&&x.payload.title||x.type).join(', ')):'none saved yet — say "create task: …"'))).catch(()=>say('Say "create task: …" and I\'ll save it.'))}
