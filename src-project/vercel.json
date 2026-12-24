@@ -97,8 +97,40 @@
       "destination": "/api/restore?r=mcp-json"
     },
     {
+      "source": "/api/connectors",
+      "destination": "/api/restore?r=connectors"
+    },
+    {
       "source": "/api/connectors/all",
       "destination": "/api/restore?r=connectors-all"
+    },
+    {
+      "source": "/api/connectors/tools",
+      "destination": "/api/restore?r=connectors-tools"
+    },
+    {
+      "source": "/api/connectors/tools/call",
+      "destination": "/api/restore?r=connectors-tools-call"
+    },
+    {
+      "source": "/api/connectors/tools/approve",
+      "destination": "/api/restore?r=connectors-tools-approve"
+    },
+    {
+      "source": "/api/connectors/oauth/:id/start",
+      "destination": "/api/restore?r=connectors-oauth-start&id=:id"
+    },
+    {
+      "source": "/api/connectors/oauth/:id/callback",
+      "destination": "/api/restore?r=connectors-oauth-callback&id=:id"
+    },
+    {
+      "source": "/api/connectors/:id/token",
+      "destination": "/api/restore?r=connectors-token&id=:id"
+    },
+    {
+      "source": "/api/connectors/:id/disconnect",
+      "destination": "/api/restore?r=connectors-disconnect&id=:id"
     },
     {
       "source": "/api/connectors/:id",
