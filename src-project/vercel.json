@@ -1,6 +1,30 @@
 {
   "rewrites": [
     {
+      "source": "/guides",
+      "destination": "/guides.html"
+    },
+    {
+      "source": "/faq",
+      "destination": "/faq.html"
+    },
+    {
+      "source": "/getting-started",
+      "destination": "/getting-started.html"
+    },
+    {
+      "source": "/prompt-guide",
+      "destination": "/prompt-guide.html"
+    },
+    {
+      "source": "/image-guide",
+      "destination": "/image-guide.html"
+    },
+    {
+      "source": "/use-cases",
+      "destination": "/use-cases.html"
+    },
+    {
       "source": "/features",
       "destination": "/features.html"
     },
