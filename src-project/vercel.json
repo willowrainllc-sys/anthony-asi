@@ -137,10 +137,6 @@
       "destination": "/api/restore?r=connector&id=:id"
     },
     {
-      "source": "/api/agent/tasks",
-      "destination": "/api/restore?r=agent-tasks"
-    },
-    {
       "source": "/api/checkout/premium",
       "destination": "/api/restore?r=checkout"
     },
