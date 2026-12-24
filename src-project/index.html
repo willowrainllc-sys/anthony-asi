@@ -34,7 +34,27 @@ nav .orb{flex:none;width:52px;height:52px;border-radius:50%;margin:-18px 4px 0;b
 ul{margin:10px 0;padding-left:20px;color:var(--mut)}li{margin:6px 0}.foot{color:var(--mut);font-size:13px;text-align:center;margin-top:28px}.foot a{margin:0 8px;text-decoration:underline}
 input[type=text]{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:14px;color:var(--text);font:inherit;outline:0}
 img.gen{width:100%;border-radius:16px;margin-top:12px}
-html[data-theme=light] .me{background:#000;color:#fff}html[data-theme=light] .pill{background:#000;color:#fff}.wheel{display:grid;grid-template-columns:1fr 1fr;gap:12px}.wheel button{padding:18px;border-radius:18px;font-weight:750;border:1px solid var(--line);background:var(--panel2)}.wheel .take{background:var(--text);color:var(--bg)}</style></head><body>
+html[data-theme=light] .me{background:#000;color:#fff}html[data-theme=light] .pill{background:#000;color:#fff}.wheel{display:grid;grid-template-columns:1fr 1fr;gap:12px}.wheel button{padding:18px;border-radius:18px;font-weight:750;border:1px solid var(--line);background:var(--panel2)}.wheel .take{background:var(--text);color:var(--bg)}.bs{font-size:15px}.bs-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}.bs h1{font-size:28px;margin:0}.bs .sub{margin:6px 0 0;font-size:14px}
+.newbtn{background:#fff;color:#000;border-radius:10px;padding:11px 16px;font-weight:750;white-space:nowrap}
+.livecard{border:1px solid #2b2b2b;border-radius:16px;padding:16px;margin-top:18px;background:#000}
+.livehead{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}.livehead b{font-size:16px}.livehead small{display:block;color:var(--mut);margin-top:2px}
+.wheelbtns{display:flex;gap:8px;flex-wrap:wrap}.wheelbtns button{border-radius:10px;padding:10px 14px;font-weight:750;border:1px solid #fff}.wheelbtns .take{background:#fff;color:#000}.wheelbtns .back{background:#000;color:#fff}
+.preview{margin-top:14px;border:1px solid #2b2b2b;border-radius:12px;min-height:300px;background:#050505;display:grid;place-items:center;overflow:hidden;position:relative;text-align:center;padding:24px}
+.preview img{width:100%;height:100%;object-fit:contain;position:absolute;inset:0;background:#fff}
+.preview .ph b{font-size:20px;display:block}.preview .ph span{color:var(--mut);font-size:14px}
+.connline{margin-top:12px;color:var(--mut);font-size:13px}.connline .dot{background:#30d158}
+.bs-tools{display:flex;gap:10px;margin:18px 0 8px;flex-wrap:wrap}.bs-tools input{flex:1;min-width:180px;background:#000;border:1px solid #333;border-radius:10px;padding:12px 14px;color:#fff;font:inherit;outline:0}
+.bs-tools select{background:#000;color:#fff;border:1px solid #333;border-radius:10px;padding:12px;font:inherit}
+.bs-count{color:var(--mut);font-size:13px;margin:6px 0 4px}
+.bs-table{width:100%;border-collapse:collapse}.bs-table th{text-align:left;font-size:12px;letter-spacing:.08em;color:var(--mut);padding:12px 8px;border-bottom:1px solid #2b2b2b}
+.bs-table td{padding:14px 8px;border-bottom:1px solid #1c1c1c;vertical-align:middle}.bs-table .nm{font-weight:700}.bs-table .tp{color:var(--mut);font-size:13px}
+.bicon{width:38px;height:38px;border:1px solid #333;border-radius:10px;display:inline-grid;place-items:center;margin-right:10px;vertical-align:middle;font-weight:800}
+.stpill{display:inline-block;border:1px solid #fff;border-radius:99px;padding:3px 11px;font-size:13px;white-space:nowrap}.stpill.live{background:#fff;color:#000;font-weight:750}.stpill.idle{color:#fff}.stpill.stopped{color:var(--mut);border-color:#444}
+.urlbar{display:flex;gap:8px;margin-top:14px}.urlbar input{flex:1;min-width:0;background:#000;border:1px solid #333;border-radius:10px;padding:12px;color:#fff;font:inherit;outline:0}.urlbar button{background:#fff;color:#000;border-radius:10px;padding:0 16px;font-weight:750}
+@media(min-width:900px){body.wide{max-width:1100px}body.wide main{padding-left:36px;padding-right:36px}.preview{min-height:420px}}
+html[data-theme=light] .livecard,html[data-theme=light] .preview,html[data-theme=light] .bs-tools input,html[data-theme=light] .bs-tools select,html[data-theme=light] .urlbar input{background:#fff;color:#000}
+html[data-theme=light] .newbtn,html[data-theme=light] .wheelbtns .take,html[data-theme=light] .urlbar button,html[data-theme=light] .stpill.live{background:#000;color:#fff}
+</style></head><body>
 <header><div class="logo">A</div><div><b>Anthony ASI</b><small><span class="dot"></span>Agent online</small></div><div class="sp"></div>
 <button class="iconbtn" id="theme" aria-label="Theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/></svg></button>
 <img class="avatar" id="avatar" alt="Your profile" src="/icons/icon-192.png" onerror="this.style.display='none'"></header>
@@ -56,11 +76,17 @@ html[data-theme=light] .me{background:#000;color:#fff}html[data-theme=light] .pi
 <a class="btn" href="https://buy.stripe.com/28E28rfzagML2u5dOv83C0a">Go Pro — $10/month</a>
 <a class="btn ghost" href="/pricing">See pricing</a></div>
 <div class="foot"><a href="/guides">Guides</a><a href="/faq">FAQ</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div></section>
-<section id="computer"><h1>Computer Room</h1><p class="sub">Your agent's computer. Watch it work, or take the wheel yourself.</p>
-<div class="card"><div class="meta">SESSION</div><b style="font-size:19px;display:block;margin:6px 0">Anthony ASI workspace</b><span style="color:var(--mut)"><span class="dot"></span>Ready · browser, files &amp; tools connected</span>
-<div class="wheel" style="margin-top:18px"><button class="take" id="take">Take the wheel</button><button id="handback">Hand it back</button></div>
-<p id="wheelstate" style="color:var(--mut);margin:14px 0 0">Agent is driving. You can take over any time.</p></div>
-<div class="card" id="comprows"></div></section>
+<section id="computer" class="bs"><div class="bs-top"><div><h1>Browser sessions</h1><p class="sub">Manage live, hosted browsers for agent work. <span id="bscount2">4 shown · 4 total</span></p></div><button class="newbtn" id="newsession">+ New browser session</button></div>
+<div class="livecard"><div class="livehead"><div><b><span class="dot"></span>Live browser</b><small id="livehost">chrome-main — anthonyasi.com</small></div>
+<div class="wheelbtns"><button class="take" id="take">Take the wheel</button><button class="back" id="handback">Hand it back</button></div></div>
+<div class="preview" id="preview"><img id="shot" alt="Live browser screenshot" style="display:none"><div class="ph" id="ph"><b id="phtitle">Connecting to your browser…</b><span id="phsub">Live preview appears here. Agent opens pages, clicks, fills and screenshots.</span></div></div>
+<div class="urlbar"><input id="burl" placeholder="example.com" autocomplete="off"><button id="bgo">Open</button></div>
+<div class="connline"><span class="dot"></span><span id="connline">Connecting · 1920 × 1080 · agent driving</span></div>
+<p id="wheelstate" style="color:var(--mut);margin:10px 0 0">Agent is driving. Take the wheel any time.</p></div>
+<div class="bs-tools"><input id="bssearch" placeholder="Search sessions" aria-label="Search sessions"><select id="bsfilter" aria-label="All statuses"><option value="">All statuses</option><option>Live</option><option>Idle</option><option>Stopped</option></select></div>
+<div class="bs-count" id="bscount">4 shown · 4 total</div>
+<table class="bs-table"><thead><tr><th>SESSION</th><th>STATUS</th><th>UPDATED</th><th></th></tr></thead><tbody id="bsrows"></tbody></table>
+</section>
 </main>
 <form class="composer" id="composer"><input id="input" placeholder="Message Anthony ASI…" autocomplete="off"><button class="send" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button></form>
 <nav id="nav"></nav>
@@ -101,7 +127,21 @@ document.addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(
 renderGoals();
 const lib=[['user','Profile','Your image & account','/profile'],['plug','Connectors','MCP + your tools','/connector-docs'],['web','Browser','Agent web tools','/guides'],['img','Images','5 free a day','#/chat'],['web','Computer Room','Take the wheel / hand it back','#/computer'],['lib','Guides & FAQ','Learn the app','/guides']];
 document.getElementById('liblist').innerHTML=lib.map(l=>`<a class="row" href="${l[3]}"><div class="ic">${svg(l[0])}</div><div><b>${l[1]}</b><span>${l[2]}</span></div><span class="chev">›</span></a>`).join('');
-document.getElementById('comprows').innerHTML=[['web','Browser','Pages your agent opens'],['lib','Files','Workspace documents'],['plug','Connectors','Tools wired to this computer'],['goal','Tasks','Jobs running now']].map(l=>`<div class="row"><div class="ic">${svg(l[0])}</div><div><b>${l[1]}</b><span>${l[2]}</span></div><span class="chev">›</span></div>`).join('');
-const ws=document.getElementById('wheelstate');document.getElementById('take').onclick=()=>ws.textContent='You have the wheel. Agent is paused and watching.';document.getElementById('handback').onclick=()=>ws.textContent='Handed back. Agent is driving again.';
+let sessions=[['chrome-main','Chromium · Headless: No','Live','now'],['firefox-work','Firefox · Headless: No','Idle','—'],['edge-checkout','Edge · Headless: Yes','Stopped','—'],['chrome-test','Chromium · Headless: Yes','Stopped','—']];
+let driving='agent';
+function renderSessions(){const q=document.getElementById('bssearch').value.toLowerCase(),f=document.getElementById('bsfilter').value;
+const rows=sessions.filter(x=>(!f||x[2]===f)&&(!q||x.join(' ').toLowerCase().includes(q)));
+document.getElementById('bsrows').innerHTML=rows.map(x=>`<tr><td><span class="bicon">${x[0][0].toUpperCase()}</span><span class="nm">${x[0]}</span><div class="tp" style="margin-left:52px">${x[1]}</div></td><td><span class="stpill ${x[2].toLowerCase()}">${x[2]==='Live'?'● ':''}${x[2]}</span></td><td style="color:var(--mut)">${x[3]}</td><td style="color:var(--mut)">···</td></tr>`).join('')||'<tr><td colspan="4" style="color:var(--mut)">No sessions match.</td></tr>';
+const c=rows.length+' shown · '+sessions.length+' total';document.getElementById('bscount').textContent=c;document.getElementById('bscount2').textContent=c}
+document.getElementById('bssearch').oninput=renderSessions;document.getElementById('bsfilter').onchange=renderSessions;renderSessions();
+document.getElementById('newsession').onclick=()=>{sessions.unshift(['chrome-'+Math.random().toString(36).slice(2,7),'Chromium · Headless: No','Live','now']);renderSessions();connectBrowser()};
+const ws=document.getElementById('wheelstate');
+async function btool(name,args={}){const ep=localStorage.getItem('asi_browser_api')||'/api/browser';const r=await fetch(ep+'/tool',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,args:{...args,session:'asi-room'}})});const j=await r.json();if(!j.ok)throw new Error(j.error||'browser offline');return j.result}
+async function shot(){const r=await btool('browser_screenshot');const im=document.getElementById('shot');im.src='data:image/png;base64,'+r.base64;im.style.display='block';document.getElementById('ph').style.display='none'}
+async function connectBrowser(){try{const r=await btool('browser_snapshot');document.getElementById('connline').textContent='Connected · 1920 × 1080 · '+(driving==='user'?"you're driving":'agent driving');document.getElementById('livehost').textContent='chrome-main — '+(r.url||'anthonyasi.com');await shot()}catch(e){document.getElementById('connline').textContent='Connecting · browser worker not reachable yet — preview slot ready';document.getElementById('phtitle').textContent='Connecting to your browser…';document.getElementById('phsub').textContent='Worker endpoint seats here; sessions, wheel and controls are ready.'}}
+document.getElementById('take').onclick=async()=>{driving='user';ws.textContent="You're driving. Agent paused — hand it back when ready.";document.getElementById('connline').textContent="Connected · you're driving";try{await btool('browser_takeover');await shot()}catch(e){}};
+document.getElementById('handback').onclick=async()=>{driving='agent';ws.textContent='Handed back. Agent is driving again.';try{await btool('browser_handback');await shot()}catch(e){}connectBrowser()};
+document.getElementById('bgo').onclick=async()=>{let u=document.getElementById('burl').value.trim();if(!u)return;if(!/^https?:\/\//.test(u))u='https://'+u;document.getElementById('phtitle').textContent='Opening '+u+'…';try{const r=await btool('browser_navigate',{url:u});document.getElementById('livehost').textContent='chrome-main — '+r.url;await shot()}catch(e){document.getElementById('phsub').textContent='Browser worker not reachable yet — '+u+' queued for the agent.'}};
+let bsTried=false;const _go=go;go=function(id){_go(id);document.body.classList.toggle('wide',id==='computer');if(id==='computer'&&!bsTried){bsTried=true;connectBrowser()}};
 go((location.hash||'#chat').slice(1).split('?')[0] in Object.fromEntries(tabs)||location.hash.slice(1)==='computer'?location.hash.slice(1):'chat');
 </script></body></html>
