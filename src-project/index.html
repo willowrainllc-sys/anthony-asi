@@ -101,7 +101,7 @@
 
 <div id="chatpanel">
  <div class="chead"><b>Agent ✦</b><small>Select a workspace to talk ▾</small></div>
- <div id="msgs"><div class="msg ai">Live browser is ready. I've opened example.com in a real hosted session — you can take control anytime.</div></div>
+ <div id="msgs"></div>
  <form id="composer"><span class="plus">+</span><input id="input" placeholder="Message" autocomplete="off"><button type="button" id="attachbtn" aria-label="Attach file" style="background:none;color:#fff;width:auto;height:auto;font-size:18px">📎</button><button type="button" id="micbtn" aria-label="Voice input" style="background:none;color:#fff;width:auto;height:auto;font-size:18px">🎙</button><input type="file" id="chatfile" hidden><button aria-label="Send">↑</button></form><div class="attachbar" id="attachbar"></div><div class="caption">Agent can use tools, browse, and take screenshots.</div>
 </div>
 
@@ -138,20 +138,34 @@ function add(t,cls){const d=document.createElement('div');d.className='msg '+cls
 function browserCard(url){
  const c=document.createElement('div');c.className='bcard';
  const host=url.replace(/^https?:\/\//,'').split('/')[0];
- c.innerHTML=`<div class="bh"><div class="ttl"><b><span class="dot">●</span> Live browser</b><small>chrome-main — ${host}</small></div>
+ c.innerHTML=`<div class="bh"><div class="ttl"><b><span class="dot">●</span> Live browser</b><small class="btitle">chrome-main — ${host}</small></div>
  <div class="wheel"><button class="tw">✋ Take the wheel</button><button class="hb">↩ Hand it back</button></div></div>
+ <form class="addrbar"><span class="lock">🔒</span><input class="addr" value="${url.replace(/^https?:\/\//,'')}" aria-label="Address" autocomplete="off" spellcheck="false"><button class="addrgo" aria-label="Go">→</button></form>
  <div class="bp"><b>${host==='example.com'?'Example Domain':host}</b><p>Live page preview</p><img alt="Browser preview"><span class="conn"><span class="dot">●</span> Connected · 1920 × 1080 · live frames</span></div>
  <div class="chips"><div><b>chrome-main</b><span>Chromium · Live</span></div><div><b>firefox-work</b><span>Firefox · Idle</span></div><div><b>edge-checkout</b><span>Edge · Stopped</span></div></div>`;
  let you=false;const tw=c.querySelector('.tw'),hb=c.querySelector('.hb');
  tw.onclick=async()=>{you=true;tw.textContent="✋ You're driving";try{await btool('browser_takeover')}catch(e){}};
  hb.onclick=async()=>{you=false;tw.textContent='✋ Take the wheel';try{await btool('browser_handback')}catch(e){}};
+ const addr=c.querySelector('.addr');
+ c._setUrl=(u,title)=>{if(u)addr.value=u.replace(/^https?:\/\//,'');if(title)c.querySelector('.btitle').textContent=title+' — '+addr.value.split('/')[0]};
+ c.querySelector('.addrbar').onsubmit=async e=>{e.preventDefault();let u=addr.value.trim();if(!u)return;
+  if(!/^https?:\/\//.test(u))u=/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(u)?'https://'+u:'https://www.google.com/search?q='+encodeURIComponent(u);
+  addr.value=u.replace(/^https?:\/\//,'');
+  try{const r=await btool('browser_navigate',{url:u});c._setUrl(r.url||u,r.title);
+   if(r.base64){const im=c.querySelector('.bp img');im.src='data:image/jpeg;base64,'+r.base64;im.style.display='block'}}catch(err){}};
  msgs.appendChild(c);msgs.scrollTop=msgs.scrollHeight;return c}
 $('composer').onsubmit=async e=>{e.preventDefault();const t=$('input').value.trim();if(!t)return;$('input').value='';add(t,'me');
- const openM=t.match(/(?:open|browse|go to|visit)\s+((?:https?:\/\/)?[\w-]+(?:\.[\w-]+)+(?:\/\S*)?)/i)||t.match(/^((?:https?:\/\/)?[\w-]+(?:\.[\w-]+)+(?:\/\S*)?)$/i);
- if(openM){let u=openM[1];if(!/^https?:\/\//.test(u))u='https://'+u;const card=browserCard(u);const wait=add('Opening '+u+' …','ai');
-  try{const r=await btool('browser_navigate',{url:u});wait.textContent='Done — '+(r.title||r.url||u);const s=r.base64?r:await btool('browser_screenshot');
-   const im=card.querySelector('img');im.src='data:image/png;base64,'+s.base64;im.style.display='block';card.querySelector('.bp b').style.display='none';card.querySelector('.bp p').style.display='none'}
-  catch(err){wait.textContent='Browser worker is connecting — your session is queued and the card is ready. Open Browser sessions to watch it.'}return}
+ const searchM=t.match(/^(?:please\s+)?(?:search(?:\s+(?:google|the web|online))?(?:\s+for)?|google|look up|find(?:\s+online|\s+on the web)?)\s+(.+)$/i);
+ const openM=t.match(/(?:open|browse|go to|visit|check)\s+((?:https?:\/\/)?[\w-]+(?:\.[\w-]+)+(?:\/\S*)?)/i)
+  ||t.match(/^(?:please\s+)?(?:open|browse|go to|visit)\s+(google|youtube|gmail|github|facebook|instagram|amazon|wikipedia)$/i)
+  ||t.match(/^((?:https?:\/\/)?[\w-]+(?:\.[\w-]+)+(?:\/\S*)?)$/i);
+ if(searchM||openM){let u;
+  if(searchM&&!/^[\w-]+(\.[\w-]+)+$/.test(searchM[1].trim()))u='https://www.google.com/search?q='+encodeURIComponent(searchM[1].trim());
+  else{let d=(openM?openM[1]:searchM[1].trim());if(!d.includes('.'))d+='.com';u=/^https?:\/\//.test(d)?d:'https://'+d}
+  const card=browserCard(u);const wait=add('Opening '+u.replace(/^https?:\/\//,'')+' …','ai');
+  try{const r=await btool('browser_navigate',{url:u});card._setUrl(r.url||u,r.title);wait.textContent='Done — '+(r.title||r.url||u);const s=r.base64?r:await btool('browser_screenshot');
+   const im=card.querySelector('.bp img');im.src='data:image/jpeg;base64,'+s.base64;im.style.display='block'}
+  catch(err){wait.textContent='Browser worker is connecting — your session is queued and the card is ready.'}return}
  const wait=add('Thinking…','ai');
  try{if(/^create an image of/i.test(t)){const r=await fetch(API+'/api/image',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({prompt:t.replace(/^create an image of/i,'').trim()})});
   const j=await r.json().catch(()=>({}));const url=j.url||j.image||j.imageUrl||(j.data&&j.data[0]&&j.data[0].url);
@@ -199,8 +213,8 @@ $('bgo').onclick=async()=>{let u=$('burl').value.trim();if(!u)return;if(!/^https
  try{const r=await btool('browser_navigate',{url:u});$('livehost').textContent='chrome-main — '+r.url;await shot()}
  catch(e){$('phsub').textContent='Browser worker connecting — '+u+' queued for the agent.'}};
 if(innerWidth<=820)$('brandsub').textContent='Agent';
-const _ic=browserCard('https://example.com');(async()=>{try{const r=await btool('browser_navigate',{url:'https://example.com'});const im=_ic.querySelector('img');if(r.base64){im.src='data:image/png;base64,'+r.base64;im.style.display='block';_ic.querySelector('.bp b').style.display='none';_ic.querySelector('.bp p').style.display='none'}}catch(e){}})();
-const start=(location.hash||'#home').slice(1);go(['home','chat','feed','ideas','goals','library','browser','connectors','memory','reminders','spaces','team','more'].includes(start)?start:'home');
+/* ASI-BLANK-CHAT-1: no default browser card, no preload */
+const start=(location.hash||'#chat').slice(1);go(['settings','connectors','more','library','ideas','goals','memory','reminders','spaces','team'].includes(start)?start:'chat');
 </script><script>/*ASI-FEED-TV-3*/if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister()))}if(window.caches){caches.keys().then(ks=>ks.forEach(k=>caches.delete(k)))}</script>
 <script>/*ASI-PARITY-1 memory/reminders/spaces/team/ideas/files/voice/notifications*/
 (function(){
@@ -581,6 +595,22 @@ new MutationObserver(()=>{ensureRow()}).observe(document.body,{childList:true,su
 })();
 
 </script>
+
+<style>/*ASI-BLANK-CHAT-1 bottom nav always + address bar*/
+#chatpanel,main{min-height:0}
+#msgs{min-height:0}
+#composer,.caption{flex:none}
+.addrbar{display:flex;align-items:center;gap:8px;margin:0 10px 10px;background:#1c1c1e;border:1px solid #2c2c2e;border-radius:999px;padding:4px 6px 4px 14px}
+.addrbar .lock{font-size:12px;flex:none}
+.addrbar .addr{flex:1;min-width:0;background:none;border:0;outline:none;color:#fff;font-size:14px;padding:8px 0}
+.addrbar .addrgo{flex:none;width:34px!important;height:34px;border-radius:50%;background:#fff;color:#000;font-weight:900;padding:0!important}
+@media (width<=820px){
+ #app{grid-template:"top"58px"main"minmax(0,1fr)"nav"64px/1fr!important;height:100dvh}
+ #bottomnav{display:flex!important;flex:none;z-index:50}
+ body.showchat #chatpanel{min-height:0;overflow:hidden}
+}
+</style>
+<!-- ASI-BLANK-CHAT-1 -->
 </body></html>
 
 <!-- ASI-REMOTE-DESKTOP-1 -->
