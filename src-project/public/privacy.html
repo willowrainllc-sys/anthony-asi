@@ -33,7 +33,7 @@
 <main>
   <a class="back" href="/">&larr; Back to Anthony Asi</a>
   <h1>Privacy Policy</h1>
-  <p class="meta">Effective: October 21, 2026</p>
+  <p class="meta">Effective: October 21, 2026 · Last updated: December 23, 2026</p>
 
   <h2>What this service is</h2>
   <p>Anthony Asi is an AI chat assistant web app, created and operated by Anthony Asi
@@ -108,8 +108,9 @@
 
   <h2>How AI processing works</h2>
   <p>To generate responses, the app sends the content you submit to third-party AI
-  model providers — currently Google's Gemini API — through our server-side
-  functions. Those providers process the content to return a response. Their
+  model providers — which may include Google's Gemini API and free/keyless
+  model providers — through our server-side functions. The answering model
+  is disclosed where the product shows it. Those providers process the content to return a response. Their
   handling of API data is governed by their own terms and privacy policies. Do not
   submit sensitive personal information (passwords, financial details, health
   records, or anything similar) in chat — the assistant does not need it and it
@@ -121,12 +122,33 @@
     app data: it runs the authentication service and the database where your
     account information, conversations, memories, usage counts, and session
     event records are stored.</li>
-    <li><strong>Netlify</strong> hosts the site and may process basic technical
-    information, such as IP addresses and request logs, as part of delivering
-    and securing the site.</li>
-    <li><strong>Google (Gemini API)</strong> processes the content you submit in
-    chat to generate responses, as described above.</li>
+    <li><strong>Vercel</strong> hosts the site and its server-side functions and
+    may process basic technical information, such as IP addresses and request
+    logs, as part of delivering and securing the site.</li>
+    <li><strong>AI model providers</strong> (which may include Google's Gemini API
+    for the web app and free/keyless providers for the connector below)
+    process the content you submit to generate responses, as described above.</li>
   </ul>
+
+  <h2>Public connector (MCP) tools</h2>
+  <p>We also offer free public connector tools over MCP (Model Context
+  Protocol) that other assistants can call. The connector requires no account
+  and no authentication, and it does not create an account profile or use your
+  web-app account data. It receives only what is sent to a tool: your prompt
+  and any context you include, a public URL you ask it to read, date details,
+  job/quote scope details, or image-prompt details. That input is processed
+  only to answer the tool call.</p>
+  <p>For the ask tool, your prompt and context are sent to a free/keyless
+  third-party model provider to generate the answer, and the answering
+  provider/model is disclosed in the reply. Those providers process the prompt
+  under their own terms and privacy policies. Do not send secrets, passwords,
+  payment details, or other sensitive personal information to any connector
+  tool.</p>
+  <p>The connector is hosted on Vercel. Your IP address is processed in memory
+  for rate limiting and abuse prevention, and server/hosting logs may be kept
+  for security and operations. We do not sell personal information received
+  through the connector. For privacy or deletion requests about connector
+  data, email <a href="mailto:willow.rain.llc@gmail.com">willow.rain.llc@gmail.com</a>.</p>
 
   <h2>What we do not do</h2>
   <ul>
