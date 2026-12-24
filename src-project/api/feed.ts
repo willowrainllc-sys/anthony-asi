@@ -40,7 +40,7 @@ const UAS=[
 async function liveHtml(id:string){
  for(const ua of UAS){
   try{
-   const r=await fetch(`https://www.youtube.com/channel/${id}/live?hl=en&gl=US`,{headers:ua,signal:AbortSignal.timeout(8000)});
+   const r=await fetch(`https://www.youtube.com/channel/${id}/live?hl=en&gl=US&bpctr=9999999999&has_verified=1`,{headers:ua,signal:AbortSignal.timeout(8000)});
    if(!r.ok)continue;
    const html=await r.text();
    if(html.includes(id)||html.includes('"isLive"'))return html; // real page, not consent wall
@@ -48,16 +48,21 @@ async function liveHtml(id:string){
  }
  return "";
 }
+async function resolveAll(){
+ const out:any[]=[];
+ for(let i=0;i<CHANNELS.length;i+=4)out.push(...await Promise.all(CHANNELS.slice(i,i+4).map(resolveLive)));
+ return out;
+}
 async function resolveLive(c:any){
- const tap={name:c.name,kind:c.kind,live:false,url:`https://www.youtube.com/channel/${c.id}/live`};
  const html=await liveHtml(c.id);
+ const tap={name:c.name,kind:c.kind,live:false,via:html?"no-live":"fetch-fail",url:`https://www.youtube.com/channel/${c.id}/live`};
  const canon=html.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})"/);
  const isLive=html.includes('"isLive":true')||html.includes('"isLiveNow":true');
  if(canon&&isLive&&html.includes(c.id)){
   const t=html.match(/<title>([^<]+)<\/title>/);
-  return {name:c.name,kind:c.kind,live:true,videoId:canon[1],title:t?t[1].replace(/ - YouTube$/,"").replace(/&amp;/g,"&").replace(/&#39;/g,"'"):"",embed:`https://www.youtube-nocookie.com/embed/${canon[1]}?${EMBED_Q}`};
+  return {name:c.name,kind:c.kind,live:true,via:"resolver",videoId:canon[1],title:t?t[1].replace(/ - YouTube$/,"").replace(/&amp;/g,"&").replace(/&#39;/g,"'"):"",embed:`https://www.youtube-nocookie.com/embed/${canon[1]}?${EMBED_Q}`};
  }
- if(c.perm)return {name:c.name,kind:c.kind,live:true,embed:`https://www.youtube-nocookie.com/embed/live_stream?channel=${c.id}&${EMBED_Q}`};
+ if(c.perm)return {name:c.name,kind:c.kind,live:true,via:"perm",embed:`https://www.youtube-nocookie.com/embed/live_stream?channel=${c.id}&${EMBED_Q}`};
  return tap;
 }
 // Rotate order every 5 minutes so the rail switches up on refresh.
@@ -98,7 +103,7 @@ async function load([source,topic,url]:any){
 export default async function handler(req:any,res:any){
  res.setHeader("access-control-allow-origin","*");
  res.setHeader("cache-control","public, s-maxage=60, stale-while-revalidate=120");
- const [all,resolved]=await Promise.all([Promise.all(SOURCES.map(load)).then(a=>a.flat()),Promise.all(CHANNELS.map(resolveLive))]);
+ const [all,resolved]=await Promise.all([Promise.all(SOURCES.map(load)).then(a=>a.flat()),resolveAll()]);
  const seen=new Set<string>(); const cards:any[]=[];
  for(const c of all.sort((a:any,b:any)=>(Date.parse(b.publishedAt)||0)-(Date.parse(a.publishedAt)||0))){
   const k=c.title.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
@@ -113,5 +118,5 @@ export default async function handler(req:any,res:any){
  const mixed:any[]=[];let more=true;
  while(more){more=false;for(const q of bySource.values()){const c=q.shift();if(c){mixed.push(c);more=true;}}}
  const bucket=Math.floor(Date.now()/300000); // 5-minute rotation bucket
- return res.status(200).json({ok:true,generatedAt:new Date().toISOString(),rotateBucket:bucket,tv:"ASI-FEED-TV-6",liveCount:resolved.filter((c:any)=>c.live).length,channels:[...rotate(resolved.filter((c:any)=>c.live),bucket),...rotate(resolved.filter((c:any)=>!c.live),bucket)],topics:["world","technology","business","news"],cards:rotate(mixed.slice(0,40),bucket%7)});
+ return res.status(200).json({ok:true,generatedAt:new Date().toISOString(),rotateBucket:bucket,tv:"ASI-FEED-TV-7",liveCount:resolved.filter((c:any)=>c.live).length,channels:[...rotate(resolved.filter((c:any)=>c.live),bucket),...rotate(resolved.filter((c:any)=>!c.live),bucket)],topics:["world","technology","business","news"],cards:rotate(mixed.slice(0,40),bucket%7)});
 }
