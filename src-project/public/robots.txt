@@ -1,5 +1,11 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /private/
+
+User-agent: Meta-WebIndexer
+Allow: /
+Disallow: /private/
+Disallow: /api/
 
 Sitemap: https://anthonyasi.com/sitemap.xml
