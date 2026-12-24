@@ -12,6 +12,7 @@ function safeUrl(u: string) {
 }
 async function getPage() {
   if (browser && page && !page.isClosed()) return page;
+  (chromium as any).setGraphicsMode = false;
   browser = await puppeteer.launch({
     args: chromium.args, executablePath: await chromium.executablePath(),
     headless: true, defaultViewport: { width: 1280, height: 800 },
