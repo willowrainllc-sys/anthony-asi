@@ -1002,6 +1002,72 @@ window.__asiConnectorsWired={refresh:refresh,openDetail:openDetail,get catalog()
 })();
 </script>
 <!-- ASI-CONNECTORS-WIRED-1 -->
+<!-- ASI-WEBRTC-CARD-1 real WebRTC remote desktop card (tower host), Muse style.
+     Seat host: localStorage.asi_webrtc_card = card URL, or open ASI with ?webrtc=<card-url>.
+     Unseated = honest screenshot-frames card, never labelled remote desktop. -->
+<script>
+(function(){
+ try{
+  var q=new URLSearchParams(location.search), w=q.get('webrtc');
+  if(w){localStorage.setItem('asi_webrtc_card',w);history.replaceState(null,'',location.pathname+location.hash);}
+ }catch(e){}
+ var orig=window.browserCard;
+ if(typeof orig!=='function')return;
+ window.browserCard=function(url){
+  var rtc=null; try{rtc=localStorage.getItem('asi_webrtc_card')}catch(e){}
+  if(!rtc)return orig(url);
+  var host=String(url||'').replace(/^https?:\/\//,'').split('/')[0];
+  var msgs=document.getElementById('msgs');
+  var c=document.createElement('div');c.className='bcard';
+  c.innerHTML='<iframe title="Live browser — '+host+'" src="'+rtc.replace(/"/g,'&quot;')+'" style="width:100%;height:560px;border:0;background:#000;display:block" allow="autoplay; camera; microphone"></iframe>';
+  c._setUrl=function(){};
+  if(msgs){msgs.appendChild(c);msgs.scrollTop=msgs.scrollHeight;}
+  return c;
+ };
+ window.__asiWebrtcCard={seated:!!localStorage.getItem('asi_webrtc_card')};
+})();
+</script>
+<!-- ASI-WEBRTC-CARD-1 -->
+<script>/*ASI-TOOL-ROUTER-1 tool-first: location/weather/browser/playwright/connector/feed before LLM*/
+(function(){
+const form=document.getElementById('composer'),input=document.getElementById('input'),msgsEl=document.getElementById('msgs');
+if(!form||!input)return;
+function say(t){return add(t,'ai')}
+function card(html){const d=document.createElement('div');d.className='msg ai';d.innerHTML=html;msgsEl.appendChild(d);msgsEl.scrollTop=msgsEl.scrollHeight;return d}
+const CONN=[[/gmail|inbox|my email|newest emails/i,'gmail','Gmail'],[/calendar|my schedule|events today/i,'google-calendar','Google Calendar'],[/google drive|my drive|drive files/i,'google-drive','Google Drive'],[/notion/i,'notion','Notion'],[/github|my repos|pull requests/i,'github','GitHub'],[/slack/i,'slack','Slack'],[/stripe|my balance/i,'stripe','Stripe'],[/vercel|deployments/i,'vercel','Vercel']];
+function locationCard(weather){
+ const d=card((weather?'Tap Allow for location and I\'ll pull your live weather — or tell me a city.':'Tap Allow and I\'ll use your location for this.')+'<br><small>I can\'t switch your phone GPS on silently — the browser asks you first.</small><br><button class="chip" type="button">Allow location</button> <span></span>');
+ const btn=d.querySelector('button'),st=d.querySelector('span');
+ btn.onclick=()=>{st.textContent='Asking browser…';
+  if(!navigator.geolocation){st.textContent='No geolocation here — tell me a city.';return}
+  navigator.geolocation.getCurrentPosition(async p=>{
+   const lat=p.coords.latitude,lon=p.coords.longitude;
+   try{const j=await(await fetch('/api/weather?lat='+lat+'&lon='+lon)).json();
+    st.textContent=j.ok?('📍 '+lat.toFixed(3)+', '+lon.toFixed(3)+' · '+j.current.temperature_2m+'°F, feels '+j.current.apparent_temperature+'°F, wind '+j.current.wind_speed_10m+' mph ('+j.timezone+')'):'Location on: '+lat.toFixed(3)+', '+lon.toFixed(3);
+   }catch(e){st.textContent='Location on: '+lat.toFixed(3)+', '+lon.toFixed(3)}
+  },e=>{st.textContent=e.code===1?'Denied — tell me a city instead.':'Location unavailable — tell me a city.'},
+  {enableHighAccuracy:false,timeout:10000,maximumAge:300000})};
+}
+form.addEventListener('submit',e=>{
+ const t=input.value.trim();if(!t)return;
+ const url=(t.match(/https?:\/\/\S+/i)||[])[0];
+ let handled=true;
+ if(/\b(turn on|enable|use|share)?\s*(my\s+)?location\b|where am i|near me/i.test(t)&&!/square locations/i.test(t)){add(t,'me');locationCard(false)}
+ else if(/weather|forecast|temperature outside|rain today/i.test(t)){add(t,'me');locationCard(true)}
+ else if(/^open( your| the)? browser\.?$/i.test(t)||/^browser\.?$/i.test(t)){add(t,'me');say('Opening my browser — watch here, take the wheel anytime.');browserCard('https://www.google.com')}
+ else if(/playwright|automation|automate|run a script|check (the )?sites/i.test(t)){add(t,'me');say('Running it with Playwright on our browser — watch here.');browserCard(url||'https://example.com')}
+ else{
+  const c=CONN.find(([re])=>re.test(t));
+  if(c){add(t,'me');const d=card('I can do that — connect '+c[2]+' first, one tap, then I\'ll run it.<br><button class="chip" type="button">Connect '+c[2]+'</button>');
+   d.querySelector('button').onclick=()=>{try{go('connectors')}catch(err){location.hash='#connectors'}}}
+  else if(/live tv|tv feed|feed stories|what'?s on (the )?(live )?tv|newest stories|streaming/i.test(t)){add(t,'me');say('Pulling the live feed now.');try{go('feed');loadFeed()}catch(err){location.hash='#feed'}}
+  else handled=false;
+ }
+ if(handled){e.preventDefault();e.stopImmediatePropagation();input.value=''}
+},true);
+window.__asiToolRouter='ASI-TOOL-ROUTER-1';
+})();
+</script>
 </body></html>
 
 <!-- ASI-REMOTE-DESKTOP-1 -->
