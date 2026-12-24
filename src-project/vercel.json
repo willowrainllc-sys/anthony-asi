@@ -45,6 +45,30 @@
       "destination": "/api/restore?r=ads"
     },
     {
+      "source": "/api/connector/mcp",
+      "destination": "/api/restore?r=connector-mcp"
+    },
+    {
+      "source": "/api/mcp",
+      "destination": "/api/restore?r=connector-mcp"
+    },
+    {
+      "source": "/api/connector/docs",
+      "destination": "/api/restore?r=connector-docs"
+    },
+    {
+      "source": "/connector-docs",
+      "destination": "/api/restore?r=connector-docs-page"
+    },
+    {
+      "source": "/openapi.json",
+      "destination": "/api/restore?r=openapi"
+    },
+    {
+      "source": "/.well-known/mcp.json",
+      "destination": "/api/restore?r=mcp-json"
+    },
+    {
       "source": "/api/connectors/all",
       "destination": "/api/restore?r=connectors-all"
     },
