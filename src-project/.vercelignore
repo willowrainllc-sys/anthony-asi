@@ -2,7 +2,6 @@ api/ads.ts
 api/browse.ts
 api/fetch-url.ts
 api/tts.ts
-api/agent/
 api/checkout/
 api/connectors/
 api/owner/
