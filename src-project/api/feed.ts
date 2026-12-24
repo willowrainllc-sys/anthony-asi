@@ -22,7 +22,7 @@ const strip=(s="")=>dec(s).replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim();
 const tag=(x,n)=>{const m=x.match(new RegExp(`<${n}[^>]*>([\\s\\S]*?)</${n}>`,"i"));return m?dec(m[1]):""};
 function image(x){
  const pats=[/<media:content[^>]+url="([^"]+)"/i,/<media:thumbnail[^>]+url="([^"]+)"/i,/<enclosure[^>]+url="([^"]+)"[^>]+type="image/i,/<enclosure[^>]+type="image[^"]*"[^>]+url="([^"]+)"/i,/<img[^>]+src="([^"]+)"/i,/<media:content[^>]+url='([^']+)'/i];
- for(const p of pats){const m=x.match(p);if(m)return dec(m[1]).replace(/^http:/,"https:");}
+ for(const p of pats){const m=x.match(p);if(m)return dec(m[1]).replace(/^http:/,"https:").replace("/standard/240/","/standard/976/").replace("width=140","width=900");}
  return "";
 }
 async function load([source,topic,url]:any){
