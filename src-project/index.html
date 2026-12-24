@@ -1,70 +1,107 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Anthony ASI</title>
-    <meta name="description" content="Personal AI assistant with its own computer: real agent tasks, artifacts, streaming chat, live weather and web answers with sources, voice mode, visible memory, and per-user accounts." />
-    <meta property="og:title" content="Anthony ASI" />
-    <meta property="og:description" content="Personal AI assistant with real agent tasks and artifacts, streaming chat, live weather and web answers with sources, voice mode, visible memory, and per-user accounts." />
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://anthonyasi.com/" />
-    <meta property="og:image" content="https://anthonyasi.com/og-image.jpg" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta property="og:image:type" content="image/jpeg" />
-    <meta name="twitter:image" content="https://anthonyasi.com/og-image.jpg" />
+<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Anthony ASI</title><meta name="description" content="Anthony ASI — your personal AI agent team. Chat, feed, ideas, goals and library. Free 10 chats + 5 images a day. Pro $10/month.">
+<meta property="og:title" content="Anthony ASI"><meta property="og:url" content="https://anthonyasi.com/"><meta name="theme-color" content="#050507">
+<link rel="icon" href="/favicon.svg"><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8342526622040297" crossorigin="anonymous"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;padding:0}
+:root{--bg:#000;--panel:#0a0a0a;--panel2:#161616;--line:#262626;--text:#fff;--mut:rgba(255,255,255,.68);--acc:#7c5cff;--acc2:#7c5cff;--ok:#30d158;--r:20px}
+html[data-theme=light]{--bg:#fff;--panel:#fff;--panel2:#f2f2f2;--line:#e2e2e2;--text:#000;--mut:rgba(0,0,0,.62)}
+body{background:var(--bg);color:var(--text);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;max-width:520px;margin:0 auto;min-height:100dvh}
+a{color:inherit;text-decoration:none}button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 20px 12px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(18px);border-bottom:1px solid var(--line)}
+.logo{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:20px;color:#fff;background:linear-gradient(135deg,var(--acc),#4f46e5 55%,var(--acc2))}
+header b{font-size:17px;display:block;line-height:1.1}header small{color:var(--mut);font-size:12px}.dot{width:7px;height:7px;border-radius:50%;background:var(--ok);display:inline-block;margin-right:5px}
+.sp{flex:1}.iconbtn{width:40px;height:40px;border-radius:50%;background:var(--panel2);display:grid;place-items:center}.iconbtn svg{width:20px;height:20px}
+.avatar{width:40px;height:40px;border-radius:50%;object-fit:cover;background:var(--panel2)}
+main{padding:22px 20px 130px}section{display:none}section.on{display:block;animation:f .25s ease}@keyframes f{from{opacity:0;transform:translateY(6px)}}
+h1{font-size:34px;line-height:1.08;letter-spacing:-.02em;margin:6px 0 8px}h2{font-size:20px;margin:26px 0 12px;letter-spacing:-.01em}.sub{color:var(--mut);margin:0 0 18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:12px}
+.hero{background:#000;border:1px solid #262626;color:#fff}
 
-    <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="Anthony ASI" />
-<meta name="twitter:description" content="Personal AI assistant with real agent tasks and artifacts, streaming chat, live weather and web answers with sources, voice mode, visible memory, and per-user accounts." />
-<meta property="og:site_name" content="Anthony ASI" />
-    <meta name="theme-color" content="#000000" />
-    <!-- Appearance theme bootstrap: Light (the white system) is the
-         default face; only an explicit stored Dark choice (Settings →
-         Theme) applies data-theme="dark". Applied before first paint
-         so nobody sees the other skin flash. -->
-    <script>
-      (function () {
-        var t = 'dark';
-        try { t = localStorage.getItem('aa_theme_v1') === 'light' ? 'light' : 'dark'; } catch (e) {}
-        document.documentElement.dataset.theme = t;
-        if (t === 'light') {
-          document.documentElement.style.background = '#eef2f8';
-          var m = document.querySelector('meta[name="theme-color"]');
-          if (m) m.setAttribute('content', '#eef2f8');
-        }
-      })();
-    </script>
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/icons/icon-180.png" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
-    <link rel="icon" type="image/png" sizes="512x512" href="/icons/icon-512.png" />
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){})})}</script>
-    <link rel="stylesheet" href="/fonts/fonts.css" />
-    <!-- CRITICAL SHELL STYLES (inlined): the page behind the bundle is
-         already the white system (black only for a stored Dark choice)
-         so first paint matches the app — there is NO load screen
-         (owner order, white-system build Oct 25 2026: the "M" splash
-         that used to sit before login is removed; the app opens
-         directly on the welcome door). -->
-    <style>
-      html,body{background:#05070f;margin:0;padding:0}
-      html[data-theme="dark"],html[data-theme="dark"] body{background:#000}
-    </style>
-      <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8342526622040297" crossorigin="anonymous"></script>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  <link rel="stylesheet" href="/assets/share.css" />
-  <link rel="stylesheet" href="/assets/ads-rail-fix.css" />
-  <link rel="stylesheet" href="/assets/asi-apple.css" />
-<script src="/assets/share.js" defer></script>
-<script src="/assets/offline-sat.js" defer></script>
-<script src="/assets/obscura-browser.js" defer></script>
-<script src="/assets/profile-image.js" defer></script>
-<script src="/assets/asi-apple.js" defer></script>
-</body>
-</html>
+.hero .big{font-size:26px;font-weight:750;letter-spacing:-.02em}.pill{display:inline-block;padding:4px 10px;border-radius:99px;background:#fff;color:#000;font-size:12px;font-weight:650}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.act{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;text-align:left}.act svg{width:24px;height:24px;color:var(--text)}.act b{display:block;margin-top:10px}.act span{color:var(--mut);font-size:13px}
+.row{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}.row .ic{width:42px;height:42px;border-radius:13px;background:var(--panel2);display:grid;place-items:center;flex:none}.row .ic svg{width:21px;height:21px}.row b{display:block}.row span{color:var(--mut);font-size:13px}.chev{margin-left:auto;color:var(--mut)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:14px;scrollbar-width:none}.chip{flex:none;padding:8px 14px;border-radius:99px;background:var(--panel2);font-size:14px;font-weight:600}.chip.on{background:var(--text);color:var(--bg)}
+.feed b{font-size:17px;line-height:1.3;display:block}.feed p{color:var(--mut);font-size:14px;margin:8px 0}.meta{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.06em;font-weight:650}
+.msg{max-width:86%;padding:12px 16px;border-radius:22px;margin:0 0 10px;white-space:pre-wrap;word-break:break-word}.me{margin-left:auto;background:#fff;color:#000;border-bottom-right-radius:6px}.ai{background:var(--panel);border:1px solid var(--line);border-bottom-left-radius:6px}
+.composer{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));width:min(480px,calc(100% - 32px));display:flex;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:6px;z-index:6;box-shadow:0 12px 32px rgba(0,0,0,.35)}
+.composer input{flex:1;background:none;border:0;outline:0;color:var(--text);font:inherit;padding:0 12px;min-width:0}
+.send{width:42px;height:42px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;flex:none}.send svg{width:19px;height:19px}
+nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));width:min(480px,calc(100% - 32px));display:flex;background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(20px);border:1px solid var(--line);border-radius:28px;padding:8px;z-index:6;box-shadow:0 16px 40px rgba(0,0,0,.4)}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;color:var(--mut);padding:6px 0;border-radius:20px}nav button svg{width:23px;height:23px}nav button.on{color:var(--text);background:var(--panel2)}
+nav .orb{flex:none;width:52px;height:52px;border-radius:50%;margin:-18px 4px 0;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font-size:22px;font-weight:800;display:grid;place-items:center;box-shadow:0 10px 24px rgba(124,92,255,.45)}
+.price{font-size:44px;font-weight:800;letter-spacing:-.03em}.btn{display:block;text-align:center;background:var(--acc);color:#fff;font-weight:700;padding:15px;border-radius:16px;margin-top:16px}.btn.ghost{background:var(--panel2);color:var(--text)}
+ul{margin:10px 0;padding-left:20px;color:var(--mut)}li{margin:6px 0}.foot{color:var(--mut);font-size:13px;text-align:center;margin-top:28px}.foot a{margin:0 8px;text-decoration:underline}
+input[type=text]{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:14px;color:var(--text);font:inherit;outline:0}
+img.gen{width:100%;border-radius:16px;margin-top:12px}
+html[data-theme=light] .me{background:#000;color:#fff}html[data-theme=light] .pill{background:#000;color:#fff}.wheel{display:grid;grid-template-columns:1fr 1fr;gap:12px}.wheel button{padding:18px;border-radius:18px;font-weight:750;border:1px solid var(--line);background:var(--panel2)}.wheel .take{background:var(--text);color:var(--bg)}</style></head><body>
+<header><div class="logo">A</div><div><b>Anthony ASI</b><small><span class="dot"></span>Agent online</small></div><div class="sp"></div>
+<button class="iconbtn" id="theme" aria-label="Theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/></svg></button>
+<img class="avatar" id="avatar" alt="Your profile" src="/icons/icon-192.png" onerror="this.style.display='none'"></header>
+<main>
+<section id="chat" class="on"><h1 id="greet">Good evening.</h1><p class="sub">Your agent team, in one place. Ask anything — or tap a job.</p>
+<div class="card hero"><span class="pill">FREE · 10 CHATS + 5 IMAGES / DAY</span><div class="big" style="margin-top:12px">One phone.<br>An entire AI workforce.</div><p style="color:rgba(255,255,255,.68);margin:10px 0 0">Research, build, write, browse and create — with the model disclosed on every answer.</p></div>
+<div class="grid" id="quick"></div><h2>Conversation</h2><div id="msgs"><div class="msg ai">Hey — I'm Anthony ASI. What are we building today?</div></div></section>
+
+<section id="feed"><h1>Feed</h1><p class="sub">Clean signals from your sources. No dumps, no noise.</p><div class="chips"><button class="chip on">All</button><button class="chip">Technology</button><button class="chip">Business</button></div><div id="feedlist"><div class="card">Loading your feed…</div></div></section>
+
+<section id="ideas"><h1>Ideas</h1><p class="sub">One tap starts the job in chat.</p><div id="idealist"></div></section>
+
+<section id="goals"><h1>Goals</h1><p class="sub">Jobs you're tracking. Saved on this device.</p><div class="card"><input type="text" id="goalinput" placeholder="Add a goal… e.g. Launch my store"><button class="btn" id="addgoal">Add goal</button></div><div id="goallist"></div></section>
+
+<section id="library"><h1>Library</h1><p class="sub">Your tools, files and account.</p>
+<div class="card" id="liblist"></div>
+<div class="card"><span class="pill">ANTHONY ASI PRO</span><div class="price">$10<span style="font-size:16px;color:var(--mut)">/month</span></div>
+<ul><li>Unlimited chats &amp; images</li><li>Agent team + browser tools</li><li>Connectors &amp; priority models</li></ul>
+<a class="btn" href="https://buy.stripe.com/28E28rfzagML2u5dOv83C0a">Go Pro — $10/month</a>
+<a class="btn ghost" href="/pricing">See pricing</a></div>
+<div class="foot"><a href="/guides">Guides</a><a href="/faq">FAQ</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div></section>
+<section id="computer"><h1>Computer Room</h1><p class="sub">Your agent's computer. Watch it work, or take the wheel yourself.</p>
+<div class="card"><div class="meta">SESSION</div><b style="font-size:19px;display:block;margin:6px 0">Anthony ASI workspace</b><span style="color:var(--mut)"><span class="dot"></span>Ready · browser, files &amp; tools connected</span>
+<div class="wheel" style="margin-top:18px"><button class="take" id="take">Take the wheel</button><button id="handback">Hand it back</button></div>
+<p id="wheelstate" style="color:var(--mut);margin:14px 0 0">Agent is driving. You can take over any time.</p></div>
+<div class="card" id="comprows"></div></section>
+</main>
+<form class="composer" id="composer"><input id="input" placeholder="Message Anthony ASI…" autocomplete="off"><button class="send" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button></form>
+<nav id="nav"></nav>
+<script>
+const API='';
+const I={chat:'<path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/>',feed:'<path d="M4 5h16M4 12h16M4 19h10"/>',idea:'<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12c.8.7 1 1.5 1 3h6c0-1.5.2-2.3 1-3a7 7 0 0 0-4-12z"/>',goal:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',lib:'<path d="M4 4v16M9 4v16M13 5l4-1 4 15-4 1z"/>',img:'<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m5 19 5-5 3 3 3-3 3 3"/>',web:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',plug:'<path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'};
+const svg=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg>`;
+const tabs=[['chat','Chat'],['feed','Feed'],['ideas','Ideas'],['goals','Goals'],['library','Library']];
+const nav=document.getElementById('nav');
+tabs.forEach(([id,label],i)=>{if(i===2){const o=document.createElement('button');o.className='orb';o.textContent='A';o.onclick=()=>go('chat');nav.appendChild(o)}
+const b=document.createElement('button');b.dataset.tab=id;b.innerHTML=svg(id==='ideas'?'idea':id==='goals'?'goal':id==='library'?'lib':id)+label;b.onclick=()=>go(id);nav.appendChild(b)});
+function go(id){document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===id));document.querySelectorAll('nav button[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===id));
+document.getElementById('composer').style.display=id==='chat'?'flex':'none';history.replaceState(null,'','#'+id);requestAnimationFrame(()=>scrollTo(0,0));if(id==='feed')loadFeed()}
+const h=new Date().getHours();document.getElementById('greet').textContent=h<12?'Good morning.':h<18?'Good afternoon.':'Good evening.';
+try{const t=localStorage.getItem('asi_theme');if(t)document.documentElement.dataset.theme=t}catch(e){}
+document.getElementById('theme').onclick=()=>{const d=document.documentElement;d.dataset.theme=d.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('asi_theme',d.dataset.theme)}catch(e){}};
+const quick=[['img','Create image','Generate artwork'],['web','Browse web','Live answers + sources'],['plug','Connectors','Your tools, wired'],['idea','New mission','Start an agent job']];
+document.getElementById('quick').innerHTML=quick.map(q=>`<button class="act" data-q="${q[1]}">${svg(q[0])}<b>${q[1]}</b><span>${q[2]}</span></button>`).join('');
+const ideas=[['Quote a job','Turn job details into a clean scope + quote checklist'],['Write a post','A ready-to-post caption for your business'],['Research a topic','Key facts, sources and a short brief'],['Plan my week','Tasks, priorities and a simple schedule'],['Fix my listing','Better title, photos checklist and price notes'],['Explain it simply','Any hard topic, in plain words']];
+document.getElementById('idealist').innerHTML=ideas.map(i=>`<div class="card"><b>${i[0]}</b><p style="color:var(--mut);margin:6px 0 12px">${i[1]}</p><button class="chip" data-q="${i[0]}: ">Start →</button></div>`).join('');
+document.addEventListener('click',e=>{const q=e.target.closest('[data-q]');if(q){go('chat');const inp=document.getElementById('input');inp.value=q.dataset.q==='Create image'?'Create an image of ':q.dataset.q+': ';inp.focus()}});
+const msgs=document.getElementById('msgs');
+function add(t,cls){const d=document.createElement('div');d.className='msg '+cls;d.textContent=t;msgs.appendChild(d);d.scrollIntoView({behavior:'smooth',block:'end'});return d}
+document.getElementById('composer').onsubmit=async e=>{e.preventDefault();const inp=document.getElementById('input'),t=inp.value.trim();if(!t)return;inp.value='';add(t,'me');const wait=add('Thinking…','ai');
+try{if(/^create an image of/i.test(t)){const r=await fetch(API+'/api/image',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({prompt:t.replace(/^create an image of/i,'').trim()})});const j=await r.json().catch(()=>({}));
+const url=j.url||j.image||j.imageUrl||(j.data&&j.data[0]&&j.data[0].url);wait.textContent=url?'Here you go:':'Image service is warming up — try again in a moment.';if(url){const im=document.createElement('img');im.className='gen';im.src=url;wait.appendChild(im)}return}
+const r=await fetch(API+'/api/chat/stream',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:t,messages:[{role:'user',content:t}]})});
+const txt=await r.text();let out='';txt.split('\n').forEach(l=>{if(l.startsWith('data:')&&!l.includes('[DONE]')){try{const j=JSON.parse(l.slice(5));out+=j.delta||j.text||j.content||''}catch(e){}}});
+wait.textContent=out||txt.slice(0,2000)||'No answer came back — try again.'}catch(err){wait.textContent='Connection hiccup — check your signal and retry.'}};
+let feedDone=false;
+async function loadFeed(){if(feedDone)return;feedDone=true;try{const j=await(await fetch(API+'/api/feed')).json();
+document.getElementById('feedlist').innerHTML=(j.cards||[]).slice(0,20).map(c=>`<a class="card feed" style="display:block" href="${c.link}" target="_blank" rel="noopener"><div class="meta">${c.source||''} · ${c.topic||''}</div><b style="margin-top:6px">${c.title}</b>${c.body?`<p>${c.body.slice(0,180)}…</p>`:''}<span class="meta" style="color:var(--acc)">Read source →</span></a>`).join('')||'<div class="card">Feed is quiet right now.</div>'}
+catch(e){document.getElementById('feedlist').innerHTML='<div class="card">Feed could not load — pull to retry later.</div>'}}
+let goals=[];try{goals=JSON.parse(localStorage.getItem('asi_goals')||'[]')}catch(e){}
+function renderGoals(){document.getElementById('goallist').innerHTML=goals.length?goals.map((g,i)=>`<div class="card row" style="margin-bottom:12px"><div class="ic">${svg('goal')}</div><div><b>${g}</b><span>In progress</span></div><button class="chev" data-del="${i}">Done ✓</button></div>`).join(''):'<div class="card">No goals yet. Add your first one above.</div>'}
+document.getElementById('addgoal').onclick=()=>{const v=document.getElementById('goalinput').value.trim();if(!v)return;goals.push(v);document.getElementById('goalinput').value='';try{localStorage.setItem('asi_goals',JSON.stringify(goals))}catch(e){}renderGoals()};
+document.addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(d){goals.splice(+d.dataset.del,1);try{localStorage.setItem('asi_goals',JSON.stringify(goals))}catch(e){}renderGoals()}});
+renderGoals();
+const lib=[['user','Profile','Your image & account','/profile'],['plug','Connectors','MCP + your tools','/connector-docs'],['web','Browser','Agent web tools','/guides'],['img','Images','5 free a day','#/chat'],['web','Computer Room','Take the wheel / hand it back','#/computer'],['lib','Guides & FAQ','Learn the app','/guides']];
+document.getElementById('liblist').innerHTML=lib.map(l=>`<a class="row" href="${l[3]}"><div class="ic">${svg(l[0])}</div><div><b>${l[1]}</b><span>${l[2]}</span></div><span class="chev">›</span></a>`).join('');
+document.getElementById('comprows').innerHTML=[['web','Browser','Pages your agent opens'],['lib','Files','Workspace documents'],['plug','Connectors','Tools wired to this computer'],['goal','Tasks','Jobs running now']].map(l=>`<div class="row"><div class="ic">${svg(l[0])}</div><div><b>${l[1]}</b><span>${l[2]}</span></div><span class="chev">›</span></div>`).join('');
+const ws=document.getElementById('wheelstate');document.getElementById('take').onclick=()=>ws.textContent='You have the wheel. Agent is paused and watching.';document.getElementById('handback').onclick=()=>ws.textContent='Handed back. Agent is driving again.';
+go((location.hash||'#chat').slice(1).split('?')[0] in Object.fromEntries(tabs)||location.hash.slice(1)==='computer'?location.hash.slice(1):'chat');
+</script></body></html>
