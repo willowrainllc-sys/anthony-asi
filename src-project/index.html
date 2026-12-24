@@ -244,6 +244,6 @@ $('bgo').onclick=async()=>{let u=$('burl').value.trim();if(!u)return;if(!/^https
  try{const r=await btool('browser_navigate',{url:u});$('livehost').textContent='chrome-main — '+r.url;await shot()}
  catch(e){$('phsub').textContent='Browser worker connecting — '+u+' queued for the agent.'}};
 if(innerWidth<=820)$('brandsub').textContent='Agent';
-browserCard('https://example.com');
+const _ic=browserCard('https://example.com');(async()=>{try{const r=await btool('browser_navigate',{url:'https://example.com'});const im=_ic.querySelector('img');if(r.base64){im.src='data:image/png;base64,'+r.base64;im.style.display='block';_ic.querySelector('.bp b').style.display='none';_ic.querySelector('.bp p').style.display='none'}}catch(e){}})();
 const start=(location.hash||'#home').slice(1);go(['home','chat','feed','ideas','goals','library','browser','connectors'].includes(start)?start:'home');
 </script><script>/*ASI-BROWSER-FIX-2*/if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister()))}if(window.caches){caches.keys().then(ks=>ks.forEach(k=>caches.delete(k)))}</script></body></html>
