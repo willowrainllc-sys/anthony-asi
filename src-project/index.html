@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Anthony ASI</title>
     <meta name="description" content="Personal AI assistant with its own computer: real agent tasks, artifacts, streaming chat, live weather and web answers with sources, voice mode, visible memory, and per-user accounts." />
     <meta property="og:title" content="Anthony ASI" />
@@ -26,8 +26,8 @@
          so nobody sees the other skin flash. -->
     <script>
       (function () {
-        var t = 'light';
-        try { t = localStorage.getItem('aa_theme_v1') === 'dark' ? 'dark' : 'light'; } catch (e) {}
+        var t = 'dark';
+        try { t = localStorage.getItem('aa_theme_v1') === 'light' ? 'light' : 'dark'; } catch (e) {}
         document.documentElement.dataset.theme = t;
         if (t === 'light') {
           document.documentElement.style.background = '#eef2f8';
@@ -50,7 +50,7 @@
          that used to sit before login is removed; the app opens
          directly on the welcome door). -->
     <style>
-      html,body{background:#eef2f8;margin:0;padding:0}
+      html,body{background:#05070f;margin:0;padding:0}
       html[data-theme="dark"],html[data-theme="dark"] body{background:#000}
     </style>
       <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8342526622040297" crossorigin="anonymous"></script>
@@ -60,9 +60,11 @@
     <script type="module" src="/src/main.tsx"></script>
   <link rel="stylesheet" href="/assets/share.css" />
   <link rel="stylesheet" href="/assets/ads-rail-fix.css" />
+  <link rel="stylesheet" href="/assets/asi-apple.css" />
 <script src="/assets/share.js" defer></script>
 <script src="/assets/offline-sat.js" defer></script>
 <script src="/assets/obscura-browser.js" defer></script>
 <script src="/assets/profile-image.js" defer></script>
+<script src="/assets/asi-apple.js" defer></script>
 </body>
 </html>
