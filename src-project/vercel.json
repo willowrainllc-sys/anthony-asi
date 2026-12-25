@@ -1,5 +1,7 @@
 {
   "rewrites": [
+    { "source": "/api/bridge/vision", "destination": "/api/restore?r=bridge-vision" },
+    { "source": "/api/bridge/bigthree", "destination": "/api/restore?r=bridge-bigthree" },
     {
       "source": "/remote",
       "destination": "/remote.html"
