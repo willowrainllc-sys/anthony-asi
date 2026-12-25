@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Verify you're 18+ — Anthony ASI</title>
+<style>body{background:#000;color:#fff;font-family:system-ui,sans-serif;margin:0;display:grid;place-items:center;min-height:100dvh}
+main{max-width:560px;padding:24px}h1{font-size:28px}p{color:#c9d4e3;line-height:1.5}
+input,button{width:100%;box-sizing:border-box;padding:14px;border-radius:12px;font-size:16px;margin-top:12px}
+input{background:#0b1220;color:#fff;border:1px solid #335}button{background:#fff;color:#000;border:0;font-weight:700}
+.card{border:1px solid #335;border-radius:12px;padding:14px;margin-top:16px}a{color:#7db4ff}</style></head>
+<body><main><p>ANTHONY ASI</p><h1>Verify you're 18+</h1>
+<p>Age verification is handled by Persona. Your ID is checked by Persona, not stored by this app.
+We only keep a verified flag on your account.</p>
+<label>Account email<input id="email" type="email" autocomplete="email" placeholder="you@example.com"></label>
+<button id="start">Start Persona verification</button>
+<div class="card" id="state">Checking Persona setup…</div>
+<p><a href="/">Back to Anthony ASI</a></p></main>
+<script>
+const state=document.getElementById('state'),email=document.getElementById('email');
+const q=new URLSearchParams(location.search);
+async function complete(id){const r=await fetch('/api/persona',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({action:'complete',email:email.value,inquiryId:id})});const d=await r.json();
+ state.textContent=d.verified?'Verified ✓ — go to chat.':(d.error||'Not verified yet.');}
+fetch('/api/persona?action=status').then(r=>r.json()).then(d=>{
+ state.textContent=d.configured?('Persona ready ('+d.environment+'). Enter your account email to start.')
+ :'Age verification is not available on this deployment yet. No one is marked verified until Persona approves an inquiry.';
+ if(q.get('inquiryId')&&q.get('email')){email.value=q.get('email');complete(q.get('inquiryId'));}});
+document.getElementById('start').onclick=async()=>{const r=await fetch('/api/persona',{method:'POST',
+ headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'create',email:email.value})});
+ const d=await r.json(); if(d.url)location.href=d.url; else state.textContent=d.error||'Could not start verification.';};
+</script></body></html>
