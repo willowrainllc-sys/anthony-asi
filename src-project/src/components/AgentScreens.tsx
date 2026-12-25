@@ -37,10 +37,15 @@ import {
   AgentTask,
   BrowseData,
   ConnectorStatus,
+  MuseBridgeItem,
+  connectMuseNetwork,
   createAgentTask,
+  createMuseBridgeItem,
+  decideMuseBridgeItem,
   fetchBrowse,
   fetchConnector,
   listAgentTasks,
+  listMuseBridgeItems,
 } from '../lib/api';
 
 /*
@@ -613,6 +618,171 @@ const StatusPill: React.FC<{ s: ConnectorStatus | 'loading' }> = ({ s }) => {
   );
 };
 
+/* Muse Network — Muse connectors on Anthony ASI, vice versa.
+ * REVIEW PENDING: submitted Dec 24, 2026, awaiting Muse review — not
+ * approved, not connected, and Connect says so instead of faking a link.
+ * The bridge below queues task/share items as pending; only Approve/Deny
+ * moves them, and nothing executes or is shared without approval (while
+ * review is pending, approval records readiness only). */
+const MuseNetworkLogo: React.FC = () => (
+  <span
+    aria-hidden="true"
+    className="grid h-[46px] w-[46px] shrink-0 place-items-center rounded-[13px]"
+    style={{ background: '#05070D', border: '1px solid rgba(96,165,250,.45)', boxShadow: '0 0 18px rgba(59,130,246,.25)' }}
+  >
+    <svg width="28" height="28" viewBox="0 0 28 28" fill="none" role="img" aria-label="Muse Network logo">
+      <path d="M4 22V7l10 9 10-9v15" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="14" cy="5" r="2.2" fill="#60A5FA" />
+    </svg>
+  </span>
+);
+
+const MuseNetworkCard: React.FC = () => {
+  const [items, setItems] = useState<MuseBridgeItem[]>([]);
+  const [kind, setKind] = useState<'task' | 'share'>('task');
+  const [title, setTitle] = useState('');
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      setItems(await listMuseBridgeItems());
+    } catch {
+      /* Bridge not deployed yet — card still states REVIEW PENDING honestly. */
+    }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const act = async (fn: () => Promise<string>) => {
+    setBusy(true);
+    try { setMessage(await fn()); } catch (e: any) { setMessage(e?.message || 'Bridge call failed.'); }
+    setBusy(false);
+    load();
+  };
+
+  return (
+    <div className="matte-card rounded-[20px] p-4" data-testid="connector-muse-network" style={{ border: '1px solid rgba(96,165,250,.35)' }}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-[190px] flex-1 items-start gap-3">
+          <MuseNetworkLogo />
+          <div>
+            <h3 className="text-white font-bold text-[16px]">Muse Network</h3>
+            <p className="text-[#94A3B8] text-[13px] mt-0.5">
+              Muse ↔ Anthony ASI bridge — tasks and shares between your Muses and ASI, approval-gated both ways.
+            </p>
+          </div>
+        </div>
+        <span
+          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white"
+          style={{ background: '#B45309' }}
+          data-testid="muse-network-pill"
+        >
+          <Clock size={11} /> Review pending
+        </span>
+      </div>
+      <p className="text-[13px] text-[#FCD34D] mt-3 leading-relaxed">
+        Submitted Dec 24, 2026 — awaiting Muse review, not approved yet. Connect unlocks after Muse
+        approves the connector; until then nothing is connected and no link is faked. ASI's public MCP
+        connector stays live at <span className="font-mono text-[12px]">/api/connector/mcp</span> (alias{' '}
+        <span className="font-mono text-[12px]">/api/mcp</span>).
+      </p>
+      <button
+        type="button"
+        disabled={busy}
+        data-testid="muse-network-connect"
+        onClick={() => act(async () => (await connectMuseNetwork()).message)}
+        className="mt-3.5 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-white text-[14.5px] font-extrabold text-[#0A0F1E] transition hover:opacity-90 active:scale-[0.99] disabled:opacity-60"
+      >
+        Connect Muse Network <ArrowRight size={16} />
+      </button>
+
+      <div className="mt-4 rounded-[14px] p-3" style={{ background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.08)' }}>
+        <p className="text-[13px] font-extrabold text-white">Bridge queue</p>
+        <p className="text-[12.5px] text-[#94A3B8] leading-relaxed mt-0.5">
+          Queue a task or share for Muse. It lands <strong className="text-slate-200">pending</strong> — nothing
+          executes and nothing is shared without approval, and approval while review is pending records
+          readiness only. Never put tokens or passwords in a bridge item.
+        </p>
+        <div className="mt-3 flex gap-2">
+          {(['task', 'share'] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setKind(k)}
+              data-testid={`muse-bridge-kind-${k}`}
+              className="min-h-[40px] flex-1 rounded-full text-[13px] font-extrabold capitalize transition active:scale-[0.99]"
+              style={kind === k
+                ? { background: '#2563EB', color: '#fff' }
+                : { background: 'rgba(255,255,255,.06)', color: '#CBD5E1', border: '1px solid rgba(255,255,255,.14)' }}
+            >
+              {k}
+            </button>
+          ))}
+        </div>
+        <input
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder={kind === 'task' ? 'Task for Muse…' : 'Share with Muse…'}
+          maxLength={200}
+          data-testid="muse-bridge-title"
+          className="mt-2 min-h-[46px] w-full rounded-full px-4 text-[14px] text-white outline-none placeholder:text-[#64748B]"
+          style={{ background: '#05070D', border: '1px solid rgba(255,255,255,.16)' }}
+        />
+        <button
+          type="button"
+          disabled={busy || !title.trim()}
+          data-testid="muse-bridge-create"
+          onClick={() => act(async () => {
+            const item = await createMuseBridgeItem(kind, title.trim());
+            setTitle('');
+            return `Queued as pending (${item.kind}): “${item.title}” — not executed, not shared. Approve or deny it below.`;
+          })}
+          className="mt-2 inline-flex min-h-[46px] w-full items-center justify-center rounded-full text-[14px] font-extrabold text-white transition hover:opacity-90 active:scale-[0.99] disabled:opacity-50"
+          style={{ background: '#2563EB' }}
+        >
+          Queue {kind} (pending approval)
+        </button>
+        {message && <p className="text-[12.5px] text-[#93C5FD] leading-relaxed mt-2.5" data-testid="muse-bridge-message">{message}</p>}
+        {items.length > 0 && (
+          <div className="mt-3 grid gap-2">
+            {items.map((item) => (
+              <div key={item.id} className="rounded-[12px] px-3 py-2.5" style={{ background: 'rgba(5,7,13,.7)', border: '1px solid rgba(255,255,255,.09)' }} data-testid={`muse-bridge-item-${item.id}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[13px] font-bold text-white">
+                    <span className="capitalize text-[#93C5FD]">{item.kind}</span> · {item.title}
+                  </p>
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider" style={{ color: item.status === 'pending' ? '#FCD34D' : item.status === 'approved' ? '#4ADE80' : '#FCA5A5' }}>
+                    {item.status}{item.status === 'approved' ? ' · not executed/shared' : ''}
+                  </span>
+                </div>
+                {item.status === 'pending' && (
+                  <div className="mt-2 flex gap-2">
+                    <button
+                      type="button" disabled={busy} data-testid={`muse-bridge-approve-${item.id}`}
+                      onClick={() => act(async () => { const d = await decideMuseBridgeItem(item.id, 'approve'); return d.note; })}
+                      className="min-h-[40px] flex-1 rounded-full bg-white text-[13px] font-extrabold text-[#0A0F1E] transition active:scale-[0.99] disabled:opacity-60"
+                    >
+                      Approve
+                    </button>
+                    <button
+                      type="button" disabled={busy} data-testid={`muse-bridge-deny-${item.id}`}
+                      onClick={() => act(async () => { const d = await decideMuseBridgeItem(item.id, 'deny'); return d.note; })}
+                      className="min-h-[40px] flex-1 rounded-full text-[13px] font-extrabold text-slate-200 ring-1 ring-white/25 transition active:scale-[0.99] disabled:opacity-60"
+                    >
+                      Deny
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
 export const ConnectorsScreen: React.FC<ShellProps> = (bar) => {
   const [statuses, setStatuses] = useState<Record<string, ConnectorStatus | 'loading'>>({});
 
@@ -648,6 +818,7 @@ export const ConnectorsScreen: React.FC<ShellProps> = (bar) => {
         blurb={`Live read-only status of your business stack — checked server-side, keys never touch this device. ${connectedCount}/${SERVICES.length} connected.`}
       />
       <div className="grid gap-3 mt-5">
+        <MuseNetworkCard />
         {SERVICES.map(({ id, label, blurb }) => {
           const st = statuses[id];
           return (

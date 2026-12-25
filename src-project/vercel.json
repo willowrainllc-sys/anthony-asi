@@ -81,6 +81,26 @@
       "destination": "/api/restore?r=connector-mcp"
     },
     {
+      "source": "/api/muse-network/status",
+      "destination": "/api/restore?r=muse-network-status"
+    },
+    {
+      "source": "/api/muse-network/connect",
+      "destination": "/api/restore?r=muse-network-connect"
+    },
+    {
+      "source": "/api/muse-network/tasks/:id/approve",
+      "destination": "/api/restore?r=muse-network-approve&id=:id"
+    },
+    {
+      "source": "/api/muse-network/tasks/:id/deny",
+      "destination": "/api/restore?r=muse-network-deny&id=:id"
+    },
+    {
+      "source": "/api/muse-network/tasks",
+      "destination": "/api/restore?r=muse-network-tasks"
+    },
+    {
       "source": "/api/connector/docs",
       "destination": "/api/restore?r=connector-docs"
     },

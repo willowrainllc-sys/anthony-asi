@@ -338,6 +338,7 @@ const fav = (domain) => `https://www.google.com/s2/favicons?domain=${encodeURICo
 // Catalog: [id, name, category, logoUrl, opts]
 // opts: paste {url,label,extra:[{name,label,required}]}, env [names], envNote, blocked, needsSetup, desc
 const CATALOG = [
+  ['muse-network', 'Muse Network', 'Agents', fav('meta.ai'), { reviewPending: true, desc: 'Muse-to-Muse bridge: tasks and shares between Anthony ASI and Muse, approval-gated. Connector submitted Dec 24, 2026 — awaiting Muse review, not approved yet.' }],
   ['gmail', 'Gmail', 'Productivity', si('gmail'), { paste: { url: 'https://developers.google.com/oauthplayground/', label: 'Google access token (short-lived; OAuth preferred)' }, desc: 'Search and send mail' }],
   ['google-calendar', 'Google Calendar', 'Productivity', si('googlecalendar'), { paste: { url: 'https://developers.google.com/oauthplayground/', label: 'Google access token (short-lived; OAuth preferred)' }, desc: 'List upcoming events' }],
   ['google-drive', 'Google Drive', 'Productivity', si('googledrive'), { paste: { url: 'https://developers.google.com/oauthplayground/', label: 'Google access token (short-lived; OAuth preferred)' }, desc: 'Search files' }],
@@ -502,6 +503,7 @@ async function envLiveCheck(id, cred) {
 
 function setupStepsFor(def) {
   const steps = [];
+  if (def.reviewPending) steps.push('Muse connector submitted Dec 24, 2026 and awaiting Muse review — not approved. Connect unlocks only after Muse approves it; until then the bridge protocol below holds every task/share as pending and nothing executes or is shared.');
   if (def.blocked) steps.push(def.blocked);
   if (def.needsSetup) steps.push(def.needsSetup);
   if (OAUTH_PROVIDERS[def.id]) {
@@ -523,7 +525,8 @@ async function catalogEntry(req, def, { live = true } = {}) {
   const oauthReady = Boolean(oauth && oauthCreds(def.id));
   const missing = [...oauthMissingEnv(def.id), ...envMissing(def).filter((n) => !oauthMissingEnv(def.id).includes(n))];
   let status; let reason = ''; let connectedVia = null; let verified = false; let accountLabel = null;
-  if (def.blocked) { status = 'blocked'; reason = def.blocked; }
+  if (def.reviewPending) { status = 'review-pending'; reason = 'REVIEW PENDING — Muse connector submitted Dec 24, 2026, awaiting Muse review. Not approved, not connected. Bridge tasks/shares stay pending; nothing executes or is shared without approval.'; }
+  else if (def.blocked) { status = 'blocked'; reason = def.blocked; }
   else if (vault?.payload && (vault.payload.accessToken || vault.payload.token)) {
     status = 'connected'; connectedVia = vault.kind === 'oauth' ? 'oauth' : 'paste-token';
     verified = Boolean(vault.verified); accountLabel = vault.payload.label || null;
@@ -552,13 +555,16 @@ async function catalogEntry(req, def, { live = true } = {}) {
     ...(def.paste ? ['paste-token'] : []),
     ...(def.env?.length ? ['env'] : []),
     ...(def.blocked ? ['blocked'] : []),
+    ...(def.reviewPending ? ['muse-review'] : []),
   ];
   return {
     id: def.id, service: def.id, name: def.name, label: def.name, category: def.category,
     description: def.desc || '', logoUrl: def.logoUrl, logo: { url: def.logoUrl, fallbackLetter: def.name[0] },
-    authType: def.blocked ? 'blocked' : oauth ? 'oauth' : def.paste ? 'paste-token' : 'env',
-    authTypes, connectMethod: oauth ? 'oauth' : def.paste ? 'paste-token' : def.blocked ? 'blocked' : 'env',
-    status, statusLabel: status === 'connected' ? 'Connected' : status === 'blocked' ? 'Blocked' : 'Needs setup',
+    authType: def.reviewPending ? 'muse-review' : def.blocked ? 'blocked' : oauth ? 'oauth' : def.paste ? 'paste-token' : 'env',
+    authTypes, connectMethod: def.reviewPending ? 'muse-review' : oauth ? 'oauth' : def.paste ? 'paste-token' : def.blocked ? 'blocked' : 'env',
+    status, statusLabel: status === 'connected' ? 'Connected' : status === 'review-pending' ? 'REVIEW PENDING' : status === 'blocked' ? 'Blocked' : 'Needs setup',
+    reviewPending: Boolean(def.reviewPending), submittedAt: def.reviewPending ? '2026-12-24' : null,
+    bridge: def.reviewPending ? museBridgeInfo() : undefined,
     connected: status === 'connected', connectedVia, verified, accountLabel,
     reason, blockedReason: status === 'blocked' ? reason : null,
     missingEnv: status === 'connected' ? [] : missing, missing: status === 'connected' ? [] : missing,
@@ -578,7 +584,7 @@ async function catalogPayload(req) {
   return {
     ok: true, marker: 'ASI-CONNECTORS-WIRED-1', app: 'Anthony ASI', independent: true,
     connectors,
-    summary: { total: connectors.length, connected: count('connected'), needsSetup: count('needs-setup'), blocked: count('blocked') },
+    summary: { total: connectors.length, connected: count('connected'), needsSetup: count('needs-setup'), blocked: count('blocked'), reviewPending: count('review-pending') },
     vault: { configured: Boolean(secret), secretSource: secret ? secret.name : null, note: secret ? 'Grants/tokens AES-256-GCM encrypted in per-connector httpOnly cookies; raw tokens never return to the client.' : 'Seat CONNECTORS_VAULT_SECRET in the ASI Vercel env; until then paste/OAuth storage is Blocked (honest).' },
     ownerEnvTools: { configured: ownerKeyConfigured(), usable: ownerKeyOk(req), note: 'Env credentials run tools only with header x-asi-owner-key matching ASI_CONNECTORS_OWNER_KEY; vault grants run for their own browser.' },
   };
@@ -875,6 +881,7 @@ async function handleConnectors(req, res, r) {
     if (method !== 'POST') return res.status(405).json({ ok: false, error: 'POST only' });
     const def = CATALOG_BY_ID[id];
     if (!def) return res.status(404).json({ ok: false, error: 'Unknown connector' });
+    if (def.reviewPending) return res.status(409).json({ ok: false, status: 'review-pending', error: 'Muse Network is REVIEW PENDING (submitted Dec 24, 2026, awaiting Muse review). No token is accepted and no connection is faked before Muse approves the connector.', setupSteps: setupStepsFor(def) });
     if (def.blocked || def.needsSetup) return res.status(400).json({ ok: false, status: def.blocked ? 'blocked' : 'needs-setup', error: def.blocked || def.needsSetup, missingEnv: envMissing(def), setupSteps: setupStepsFor(def) });
     if (!def.paste) return res.status(400).json({ ok: false, error: `${def.name} has no paste-token path in ASI; use OAuth Connect.` });
     if (!vaultSecret()) return res.status(409).json({ ok: false, status: 'blocked', error: 'Vault secret not configured: seat CONNECTORS_VAULT_SECRET in the ASI deployment env before tokens can be stored encrypted.', missingEnv: ['CONNECTORS_VAULT_SECRET'] });
@@ -898,6 +905,102 @@ async function handleConnectors(req, res, r) {
     clearVaultEntry(req, res, id);
     const envCred = envCredential(id);
     return res.status(200).json({ ok: true, id, disconnected: 'vault', note: envCred ? 'Vault grant removed. Owner env credential is still seated in the deployment (remove it in Vercel env to fully disconnect).' : 'Disconnected in ASI.' });
+  }
+  return res.status(404).json({ ok: false, error: 'Not found' });
+}
+// ---- Muse Network bridge protocol (ASI-MUSE-NETWORK-1) ----
+// Muse connectors on Anthony ASI, vice versa: ASI exposes its public MCP
+// connector (preserved: /api/connector/mcp + alias /api/mcp) and this
+// bridge holds Muse<->ASI tasks and shares. The Muse connector was
+// submitted Dec 24, 2026 and is REVIEW PENDING — not approved, not
+// connected. Every bridge item starts `pending`; only an explicit
+// approve/deny moves it, and approval alone never executes or shares
+// anything while Muse review is pending. No secrets are accepted.
+const museBridgeItems = new Map(); // id -> item (per-instance, durable:false)
+function museBridgeInfo() {
+  return {
+    protocol: 'asi-muse-bridge/1',
+    status: 'review-pending',
+    statusLabel: 'REVIEW PENDING',
+    submittedAt: '2026-12-24',
+    approved: false,
+    connected: false,
+    note: 'Muse connector submitted Dec 24, 2026, awaiting Muse review. Not approved yet — Connect unlocks after Muse approves it.',
+    approvalPolicy: 'pending -> approve/deny only. No task executes and nothing is shared without approval; approval while review is pending records readiness only (executed:false, shared:false).',
+    durable: false,
+    endpoints: {
+      status: 'GET /api/muse-network/status',
+      connect: 'POST /api/muse-network/connect (409 review-pending until Muse approves)',
+      create: 'POST /api/muse-network/tasks {kind:"task"|"share", title, body?, from?, to?}',
+      list: 'GET /api/muse-network/tasks',
+      approve: 'POST /api/muse-network/tasks/:id/approve',
+      deny: 'POST /api/muse-network/tasks/:id/deny',
+      mcp: 'https://anthonyasi.com/api/connector/mcp (alias /api/mcp) — preserved',
+    },
+  };
+}
+const museBridgePublic = (it) => ({ ...it });
+function museBridgeSecretKey(obj) {
+  if (!obj || typeof obj !== 'object') return null;
+  for (const [k, v] of Object.entries(obj)) {
+    if (/token|secret|password|passwd|api[-_]?key|credential|authorization|cookie|private[-_]?key/i.test(k)) return k;
+    if (v && typeof v === 'object') { const hit = museBridgeSecretKey(v); if (hit) return hit; }
+  }
+  return null;
+}
+async function handleMuseBridge(req, res, r) {
+  const q = reqQuery(req);
+  const method = String(req.method || 'GET').toUpperCase();
+  res.setHeader('Cache-Control', 'no-store');
+  if (r === 'muse-network-status') {
+    if (method !== 'GET') return res.status(405).json({ ok: false, error: 'GET only' });
+    const items = [...museBridgeItems.values()];
+    return res.status(200).json({ ok: true, marker: 'ASI-MUSE-NETWORK-1', app: 'Anthony ASI', connector: 'muse-network', ...museBridgeInfo(), counts: { pending: items.filter((i) => i.status === 'pending').length, approved: items.filter((i) => i.status === 'approved').length, denied: items.filter((i) => i.status === 'denied').length } });
+  }
+  if (r === 'muse-network-connect') {
+    if (method !== 'POST') return res.status(405).json({ ok: false, error: 'POST only' });
+    return res.status(409).json({ ok: false, marker: 'ASI-MUSE-NETWORK-1', status: 'review-pending', statusLabel: 'REVIEW PENDING', connected: false, error: 'Muse Network cannot connect yet: the Muse connector was submitted Dec 24, 2026 and is awaiting Muse review. No connection is faked. Bridge tasks/shares can be queued as pending and approved/denied meanwhile; nothing executes or is shared.', bridge: museBridgeInfo() });
+  }
+  if (r === 'muse-network-tasks') {
+    if (method === 'GET') {
+      const items = [...museBridgeItems.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      return res.status(200).json({ ok: true, marker: 'ASI-MUSE-NETWORK-1', status: 'review-pending', durable: false, items: items.map(museBridgePublic) });
+    }
+    if (method !== 'POST') return res.status(405).json({ ok: false, error: 'GET or POST only' });
+    if (!mcpRateOk(req, 'muse-bridge-create', 20)) return res.status(429).json({ ok: false, error: 'Rate limit: 20 bridge items per minute per IP.' });
+    const body = reqBody(req);
+    const secretKey = museBridgeSecretKey(body);
+    if (secretKey) return res.status(400).json({ ok: false, error: `Bridge items never carry secrets — remove the "${secretKey}" field. Tokens/passwords stay in Muse's secure flow, never in a task or share.` });
+    const kind = String(body.kind || 'task').toLowerCase();
+    if (!['task', 'share'].includes(kind)) return res.status(400).json({ ok: false, error: 'kind must be "task" or "share".' });
+    const title = String(body.title || '').trim().slice(0, 200);
+    if (!title) return res.status(400).json({ ok: false, error: 'title is required (max 200 chars).' });
+    if (museBridgeItems.size >= 200) { const oldest = [...museBridgeItems.keys()][0]; museBridgeItems.delete(oldest); }
+    const now = new Date().toISOString();
+    const item = {
+      id: crypto.randomUUID(), kind, title,
+      body: String(body.body || '').trim().slice(0, 4000),
+      from: String(body.from || 'anthony-asi').trim().slice(0, 80),
+      to: String(body.to || 'muse').trim().slice(0, 80),
+      status: 'pending', executed: false, shared: false,
+      createdAt: now, decidedAt: null,
+      note: 'Pending approval. Nothing executes and nothing is shared until this is approved — and while Muse review is pending, approval records readiness only.',
+    };
+    museBridgeItems.set(item.id, item);
+    return res.status(201).json({ ok: true, marker: 'ASI-MUSE-NETWORK-1', item: museBridgePublic(item) });
+  }
+  if (r === 'muse-network-approve' || r === 'muse-network-deny') {
+    if (method !== 'POST') return res.status(405).json({ ok: false, error: 'POST only' });
+    const item = museBridgeItems.get(String(q.id || ''));
+    if (!item) return res.status(404).json({ ok: false, error: 'Unknown bridge item (items are per-instance, durable:false — it may have aged out or landed on another instance).' });
+    if (item.status !== 'pending') return res.status(409).json({ ok: false, error: `Item is already ${item.status}; only pending items can be approved or denied.`, item: museBridgePublic(item) });
+    item.status = r === 'muse-network-approve' ? 'approved' : 'denied';
+    item.decidedAt = new Date().toISOString();
+    item.executed = false; item.shared = false;
+    item.note = item.status === 'approved'
+      ? 'Approved and ready. Not executed/shared: Muse connector is still REVIEW PENDING (submitted Dec 24, 2026); execution/share happens only after Muse approves the connector and the owner confirms in Muse.'
+      : 'Denied. Nothing was executed or shared.';
+    return res.status(200).json({ ok: true, marker: 'ASI-MUSE-NETWORK-1', item: museBridgePublic(item) });
   }
   return res.status(404).json({ ok: false, error: 'Not found' });
 }
@@ -1551,6 +1654,7 @@ const ASI_ICONS = {"144": "iVBORw0KGgoAAAANSUhEUgAAAJAAAACQCAMAAADQmBKKAAAB/lBMV
 export default async function handler(req, res) {
   const r = String(reqQuery(req).r || '');
   if (r === 'connectors' || r.startsWith('connectors-') || r === 'connector') return handleConnectors(req, res, r);
+  if (r.startsWith('muse-network-')) return handleMuseBridge(req, res, r);
   if (['connector-mcp', 'connector-docs', 'connector-docs-page', 'openapi', 'mcp-json'].includes(r)) return handleMcp(req, res, r);
   if (r === 'fetch-url' || r === 'browse') {
     if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'POST only' });

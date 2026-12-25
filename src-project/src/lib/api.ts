@@ -173,3 +173,78 @@ export async function createAgentTask(
   if (!res.ok) throw new Error(data?.error || `Task failed (HTTP ${res.status})`);
   return { store: data.store || 'unknown', task: data.task as AgentTask };
 }
+
+/* ----------------------- Muse Network bridge ----------------------- */
+/* REVIEW PENDING: Muse connector submitted Dec 24, 2026, awaiting Muse
+ * review — not approved, not connected. Bridge items start pending and
+ * only move on explicit approve/deny; nothing executes or is shared
+ * without approval, and approval while review is pending records
+ * readiness only. No secrets ever ride a bridge item. */
+
+export interface MuseBridgeItem {
+  id: string;
+  kind: 'task' | 'share';
+  title: string;
+  body: string;
+  from: string;
+  to: string;
+  status: 'pending' | 'approved' | 'denied';
+  executed: boolean;
+  shared: boolean;
+  createdAt: string;
+  decidedAt: string | null;
+  note: string;
+}
+
+export interface MuseNetworkStatus {
+  ok: boolean;
+  status: string;
+  statusLabel: string;
+  submittedAt: string;
+  approved: boolean;
+  connected: boolean;
+  note: string;
+  approvalPolicy: string;
+  counts?: { pending: number; approved: number; denied: number };
+}
+
+export async function fetchMuseNetworkStatus(): Promise<MuseNetworkStatus> {
+  const res = await fetch(apiUrl('/api/muse-network/status'));
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.error || `Muse Network status failed (HTTP ${res.status})`);
+  return data as MuseNetworkStatus;
+}
+
+export async function connectMuseNetwork(): Promise<{ connected: boolean; message: string }> {
+  const res = await fetch(apiUrl('/api/muse-network/connect'), { method: 'POST' });
+  const data = await res.json().catch(() => ({}));
+  return {
+    connected: Boolean(data?.connected),
+    message: data?.error || (res.ok ? 'Connected.' : `Connect failed (HTTP ${res.status})`),
+  };
+}
+
+export async function listMuseBridgeItems(): Promise<MuseBridgeItem[]> {
+  const res = await fetch(apiUrl('/api/muse-network/tasks'));
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.error || `Bridge list failed (HTTP ${res.status})`);
+  return (data.items || []) as MuseBridgeItem[];
+}
+
+export async function createMuseBridgeItem(kind: 'task' | 'share', title: string, body = ''): Promise<MuseBridgeItem> {
+  const res = await fetch(apiUrl('/api/muse-network/tasks'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ kind, title, body, from: 'anthony-asi', to: 'muse' }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.item) throw new Error(data?.error || `Bridge create failed (HTTP ${res.status})`);
+  return data.item as MuseBridgeItem;
+}
+
+export async function decideMuseBridgeItem(id: string, decision: 'approve' | 'deny'): Promise<MuseBridgeItem> {
+  const res = await fetch(apiUrl(`/api/muse-network/tasks/${encodeURIComponent(id)}/${decision}`), { method: 'POST' });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.item) throw new Error(data?.error || `Bridge ${decision} failed (HTTP ${res.status})`);
+  return data.item as MuseBridgeItem;
+}
