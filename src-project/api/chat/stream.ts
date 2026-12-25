@@ -31,7 +31,14 @@ export default async function handler(req: any, res: any) {
     res.write(`data: ${JSON.stringify({ text, delta: text, content: text, engine, model, disclosure, ...(fallbackFrom ? { fallbackFrom } : {}) })}\n\n`);
     res.write("data: [DONE]\n\n");
     res.end();
-  } catch {
-    return sendJson(res, 502, { error: "Could not reach the model provider. Try again." });
+  } catch (e: any) {
+    // His uncensored models only: honest not-answering, no fallback lane.
+    if (e?.code === "MY_UNCENSORED_NOT_ANSWERING") {
+      return sendJson(res, 502, {
+        error: "MY UNCENSORED MODEL NOT ANSWERING", code: e.code, detail: e.message,
+        engine: "my-uncensored-not-answering", slots: e.slots, fallback: null,
+      });
+    }
+    return sendJson(res, 502, { error: "MY UNCENSORED MODEL NOT ANSWERING", code: "MY_UNCENSORED_NOT_ANSWERING", fallback: null });
   }
 }

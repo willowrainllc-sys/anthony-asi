@@ -1,42 +1,59 @@
-// Anthony ASI chat engine. Own-host FIRST when OWN_OLLAMA_BASE_URL is seated
-// (our own Ollama gateway, no provider key, no pay), then Ideavo/DeepSeek
-// when IDEAVO_API_KEY is set, otherwise the same keyless fallback chain as
-// Anthony Uncensored (cc4d669). No secret values in code; keyless providers
-// are called with no key.
-// Own-host env (seat in Vercel Production, values never in code/chat):
-//   OWN_OLLAMA_BASE_URL  e.g. https://gen-x.<tailnet>.ts.net/v1
-//   OWN_OLLAMA_MODEL     default eriktonon/deepseek-v4.1-flash-1017:latest
-//   OWN_GATEWAY_TOKEN    our own invented gateway token (Bearer), if set
-//   OWN_OLLAMA_TIMEOUT_MS optional, default 300000 (CPU host is slow; the
-//                        Vercel Hobby function cap of 60s still applies
-//                        until the plan/function limit allows longer)
-// HONEST LABEL: the own-host model is eriktonon/deepseek-v4.1-flash-1017
-// (9B-class quant on our host). It is NOT the 763B DeepSeek V4.1 Flash
-// 1214 Uncensored weights; never label it as such.
-export const IDEAVO_BASE_URL = process.env.IDEAVO_BASE_URL || "https://pulse.ideavo.ai/v1";
-export const IDEAVO_MODEL = process.env.IDEAVO_MODEL || "deepseek/deepseek-v4.1-flash-1017";
-export const hasApiKey = () => Boolean(process.env.IDEAVO_API_KEY);
+// Anthony ASI chat engine — HIS uncensored models ONLY (ASI-MY-UNCENSORED-1).
+// Auto/default order, no other lane, no silent/commercial/free fallback:
+//   1. MY_1214 slot   MY_1214_BASE_URL / MY_1214_MODEL / MY_1214_TOKEN
+//                     (Anthony's DeepSeek V4.1 Flash 1214 Uncensored host,
+//                      OpenAI-compatible /chat/completions, Bearer token)
+//   2. gen-x own-host OWN_OLLAMA_BASE_URL / OWN_OLLAMA_MODEL /
+//                     OWN_GATEWAY_TOKEN
+//                     (default eriktonon/deepseek-v4.1-flash-1017:latest —
+//                      the 9B exact quant on gen-x, NOT the 763B 1214
+//                      weights; never relabel it as 1214)
+// If neither slot is seated/answering: honest error
+// "MY UNCENSORED MODEL NOT ANSWERING" (code MY_UNCENSORED_NOT_ANSWERING).
+// Removed from Auto: Ideavo, OpenUncensored, Chutes, kilo, OVH, LLM7,
+// KeylessAI, Pollinations and every other provider/free/commercial route.
+// HF, if present, is an explicit separate lane only — never Auto fallback.
+// Env values are seated in the hosting environment only, never in code/chat.
+// Filename kept (_ideavo.ts) so existing imports/chat/login do not break.
+export const AUTO_MODEL = "deepseek-v4.1-flash-1214-uncensored";
 export const OWN_OLLAMA_MODEL_DEFAULT = "eriktonon/deepseek-v4.1-flash-1017:latest";
+
+// --- Slot 1: Anthony's 1214 host ---
+export const my1214BaseUrl = () => (process.env.MY_1214_BASE_URL || "").trim().replace(/\/+$/, "");
+export const my1214Model = () => (process.env.MY_1214_MODEL || "").trim() || AUTO_MODEL;
+export const hasMy1214 = () => Boolean(my1214BaseUrl());
+export const my1214Status = () => (hasMy1214() ? "online" : "needs-host");
+
+// --- Slot 2: gen-x own-host Ollama (9B exact) ---
 export const ownHostBaseUrl = () => (process.env.OWN_OLLAMA_BASE_URL || "").trim().replace(/\/+$/, "");
 export const ownHostModel = () => (process.env.OWN_OLLAMA_MODEL || "").trim() || OWN_OLLAMA_MODEL_DEFAULT;
 export const hasOwnHost = () => Boolean(ownHostBaseUrl());
 export const ownHostStatus = () => (hasOwnHost() ? "online" : "needs-host");
-export const engineName = () => (hasOwnHost() ? "own-host" : process.env.OPENUNCENSORED_API_KEY ? "openuncensored" : process.env.CHUTES_API_KEY ? "chutes" : hasApiKey() ? "ideavo" : "keyless-fallback");
-export const AUTO_MODEL = "deepseek-v4.1-flash-1214-uncensored";
-export const hasProviderUncensoredKey = () => Boolean(process.env.OPENUNCENSORED_API_KEY || process.env.CHUTES_API_KEY);
-// Own-host counts as the uncensored engine being seated (our host, our
-// model); provider-key status stays separate via hasProviderUncensoredKey
-// so the 1214 Uncensored entry is never claimed online on own-host alone.
-export const hasUncensoredKey = () => Boolean(hasOwnHost() || hasProviderUncensoredKey());
-// Honest fallback only if Auto #1 unavailable: stock DeepSeek first.
-export const FREE_PROVIDERS = [
-  { name: "ovh-deepseek", url: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions", model: "DeepSeek-V4.1-Flash-1017" },
-  { name: "kilo", url: "https://ai-gateway.kilo.ai/api/v1/chat/completions", model: "kilo-auto/free" },
-  { name: "ovh-gpt-oss", url: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions", model: "gpt-oss-120b" },
-  { name: "llm7", url: "https://api.llm7.io/v1/chat/completions", model: "gpt-oss:20b" },
-  { name: "keylessai", url: "https://keylessai.thryx.workers.dev/v1/chat/completions", model: "gpt-4o-mini" },
-  { name: "pollinations", url: "https://text.pollinations.ai/openai", model: "openai-fast" },
+
+// Seated = base URL env present (values never returned, env names only).
+export const slotsStatus = () => [
+  {
+    slot: "my-1214", engine: "my-1214", seated: hasMy1214(), status: my1214Status(),
+    model: my1214Model(), label: "DeepSeek V4.1 Flash 1214 Uncensored (Anthony's host)",
+    needs: hasMy1214() ? [] : ["MY_1214_BASE_URL", "MY_1214_MODEL", "MY_1214_TOKEN"],
+  },
+  {
+    slot: "own-host-gen-x", engine: "own-host", seated: hasOwnHost(), status: ownHostStatus(),
+    model: ownHostModel(), label: "eriktonon/deepseek-v4.1-flash-1017:latest gen-x 9B exact (not 763B 1214)",
+    needs: hasOwnHost() ? [] : ["OWN_OLLAMA_BASE_URL", "OWN_OLLAMA_MODEL", "OWN_GATEWAY_TOKEN"],
+  },
 ];
+export const engineName = () => (hasMy1214() ? "my-1214" : hasOwnHost() ? "own-host" : "my-uncensored-not-answering");
+export const hasUncensoredKey = () => Boolean(hasMy1214() || hasOwnHost());
+
+// Backward-compat exports for existing importers. These lanes are NOT used
+// by Auto anymore; values kept only so imports do not break.
+export const IDEAVO_BASE_URL = process.env.IDEAVO_BASE_URL || "";
+export const IDEAVO_MODEL = process.env.IDEAVO_MODEL || "deepseek/deepseek-v4.1-flash-1017";
+export const hasApiKey = () => false;
+export const hasProviderUncensoredKey = () => false;
+export const FREE_PROVIDERS: { name: string; url: string; model: string }[] = [];
+
 type Msg = { role: string; content: any };
 function normalize(messages: Msg[]): Msg[] {
   const out: Msg[] = [{ role: "system", content: process.env.IDEAVO_SYSTEM_PROMPT || "You are Anthony Asi, a helpful AI companion. Answer directly and concisely unless asked for detail." }];
@@ -47,12 +64,12 @@ function normalize(messages: Msg[]): Msg[] {
   }
   return out;
 }
-function extractText(j:any):string{
-  const c=j?.choices?.[0];
-  const vals=[c?.message?.content,c?.delta?.content,c?.text,j?.text,j?.content,j?.response,j?.message?.content];
-  for(const v of vals){
-    if(typeof v==="string"&&v.trim())return v;
-    if(Array.isArray(v)){const t=v.map((p:any)=>typeof p==="string"?p:(p?.text||p?.content||"")).join("");if(t.trim())return t;}
+function extractText(j: any): string {
+  const c = j?.choices?.[0];
+  const vals = [c?.message?.content, c?.delta?.content, c?.text, j?.text, j?.content, j?.response, j?.message?.content];
+  for (const v of vals) {
+    if (typeof v === "string" && v.trim()) return v;
+    if (Array.isArray(v)) { const t = v.map((p: any) => typeof p === "string" ? p : (p?.text || p?.content || "")).join(""); if (t.trim()) return t; }
   }
   return "";
 }
@@ -65,17 +82,16 @@ async function callProvider(url: string, model: string, messages: Msg[], key?: s
       headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) },
       body: JSON.stringify({ model, messages, stream: false }),
     });
-    const raw=await r.text();
+    const raw = await r.text();
     if (!r.ok) throw new Error(`${r.status}`);
-    let text="";
-    try{text=extractText(JSON.parse(raw));}catch{
-      // Some providers return SSE even when stream:false; parse data: lines.
-      for(const line of raw.split(/\r?\n/)){
-        const s=line.trim(); if(!s.startsWith("data:"))continue;
-        const d=s.slice(5).trim(); if(!d||d==="[DONE]")continue;
-        try{text+=extractText(JSON.parse(d));}catch{}
+    let text = "";
+    try { text = extractText(JSON.parse(raw)); } catch {
+      for (const line of raw.split(/\r?\n/)) {
+        const s = line.trim(); if (!s.startsWith("data:")) continue;
+        const d = s.slice(5).trim(); if (!d || d === "[DONE]") continue;
+        try { text += extractText(JSON.parse(d)); } catch {}
       }
-      if(!text.trim()&&raw.trim()&&!raw.trim().startsWith("<"))text=raw.trim();
+      if (!text.trim() && raw.trim() && !raw.trim().startsWith("<")) text = raw.trim();
     }
     if (!text.trim()) throw new Error("empty");
     return text;
@@ -84,43 +100,40 @@ async function callProvider(url: string, model: string, messages: Msg[], key?: s
 export type ChatResult = { text: string; engine: string; model: string; disclosure: string; fallbackFrom?: string };
 export async function chatCompletion(messages: Msg[]): Promise<ChatResult> {
   const msgs = normalize(messages);
-  // Own-host FIRST: our Ollama gateway, no provider key, no pay. Only on
-  // own-host error do we fall through to the existing chain, and the
-  // disclosure then names the actual fallback engine/model — it never
-  // claims own-host answered when it did not.
-  let fallbackFrom: string | undefined;
+  const attempts: string[] = [];
+  // Slot 1: Anthony's 1214 host, when seated.
+  if (hasMy1214()) {
+    const model = my1214Model();
+    const timeoutMs = Number(process.env.MY_1214_TIMEOUT_MS) > 0 ? Number(process.env.MY_1214_TIMEOUT_MS) : 300000;
+    try {
+      const text = await callProvider(`${my1214BaseUrl()}/chat/completions`, model, msgs, process.env.MY_1214_TOKEN || undefined, timeoutMs);
+      return { text, engine: "my-1214", model, disclosure: `engine=my-1214 model=${model} (Anthony's 1214 Uncensored host)` };
+    } catch (e: any) { attempts.push(`my-1214 seated but not answering (${e?.name === "AbortError" ? "timeout" : e?.message || "error"})`); }
+  } else {
+    attempts.push("my-1214 not seated (MY_1214_BASE_URL unset)");
+  }
+  // Slot 2: gen-x own-host 9B exact, when seated. His model to his model
+  // only — this is the required order, not a commercial/free fallback.
   if (hasOwnHost()) {
     const model = ownHostModel();
     const timeoutMs = Number(process.env.OWN_OLLAMA_TIMEOUT_MS) > 0 ? Number(process.env.OWN_OLLAMA_TIMEOUT_MS) : 300000;
     try {
       const text = await callProvider(`${ownHostBaseUrl()}/chat/completions`, model, msgs, process.env.OWN_GATEWAY_TOKEN || undefined, timeoutMs);
-      return { text, engine: "own-host", model, disclosure: `engine=own-host model=${model}` };
-    } catch { fallbackFrom = "own-host"; /* honest fallback below */ }
+      const fallbackFrom = attempts.length && hasMy1214() ? "my-1214" : undefined;
+      return {
+        text, engine: "own-host", model,
+        disclosure: `engine=own-host model=${model} (gen-x 9B exact, not 763B 1214)${fallbackFrom ? " (1214 slot did not answer, gen-x answered)" : ""}`,
+        ...(fallbackFrom ? { fallbackFrom } : {}),
+      };
+    } catch (e: any) { attempts.push(`own-host gen-x seated but not answering (${e?.name === "AbortError" ? "timeout" : e?.message || "error"})`); }
+  } else {
+    attempts.push("own-host gen-x not seated (OWN_OLLAMA_BASE_URL unset)");
   }
-  const disclose = (engine: string, model: string) => fallbackFrom
-    ? `engine=${engine} model=${model} (fallback: own-host unavailable, own-host did not answer)`
-    : `engine=${engine} model=${model}`;
-  // Auto #1 period: DeepSeek V4.1 Flash 1214 Uncensored.
-  if (process.env.OPENUNCENSORED_API_KEY) {
-    try { const model = process.env.OPENUNCENSORED_MODEL || AUTO_MODEL; return { text: await callProvider(`${(process.env.OPENUNCENSORED_BASE_URL || "https://api.openuncensored.com/v1").replace(/\/$/, "")}/chat/completions`, model, msgs, process.env.OPENUNCENSORED_API_KEY), engine: "openuncensored", model, disclosure: disclose("openuncensored", model), fallbackFrom }; }
-    catch { /* honest fallback below */ }
-  }
-  if (process.env.CHUTES_API_KEY) {
-    const m = "dealignai/DeepSeek-V4.1-Flash-1214-UNCENSORED-TEE";
-    try { return { text: await callProvider("https://llm.chutes.ai/v1/chat/completions", m, msgs, process.env.CHUTES_API_KEY), engine: "chutes", model: m, disclosure: disclose("chutes", m), fallbackFrom }; }
-    catch { /* honest fallback below */ }
-  }
-  const key = process.env.IDEAVO_API_KEY;
-  if (key) {
-    try { return { text: await callProvider(`${IDEAVO_BASE_URL.replace(/\/$/, "")}/chat/completions`, IDEAVO_MODEL, msgs, key), engine: "ideavo", model: IDEAVO_MODEL, disclosure: disclose("ideavo", IDEAVO_MODEL), fallbackFrom }; }
-    catch { /* fall through to keyless chain */ }
-  }
-  let last: any;
-  for (const p of FREE_PROVIDERS) {
-    try { const text=await callProvider(p.url, p.model, msgs); if(text.trim())return { text, engine: p.name, model: p.model, disclosure: disclose(p.name, p.model), fallbackFrom }; }
-    catch (e) { last = e; }
-  }
-  throw last || new Error("all providers failed");
+  const err: any = new Error(`MY UNCENSORED MODEL NOT ANSWERING - ${attempts.join("; ")}. No fallback.`);
+  err.code = "MY_UNCENSORED_NOT_ANSWERING";
+  err.engine = "my-uncensored-not-answering";
+  err.slots = slotsStatus();
+  throw err;
 }
 export function sendJson(res: any, status: number, obj: any) {
   res.statusCode = status;
