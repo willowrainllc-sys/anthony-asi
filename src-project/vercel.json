@@ -1,7 +1,21 @@
 {
   "rewrites": [
-    { "source": "/api/bridge/vision", "destination": "/api/restore?r=bridge-vision" },
-    { "source": "/api/bridge/bigthree", "destination": "/api/restore?r=bridge-bigthree" },
+    {
+      "source": "/api/persona",
+      "destination": "/api/restore?r=persona"
+    },
+    {
+      "source": "/verify",
+      "destination": "/verify.html"
+    },
+    {
+      "source": "/api/bridge/vision",
+      "destination": "/api/restore?r=bridge-vision"
+    },
+    {
+      "source": "/api/bridge/bigthree",
+      "destination": "/api/restore?r=bridge-bigthree"
+    },
     {
       "source": "/remote",
       "destination": "/remote.html"

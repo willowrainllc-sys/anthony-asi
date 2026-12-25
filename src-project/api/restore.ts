@@ -1735,9 +1735,90 @@ async function handleBridge(req, res, r) {
   return res.status(405).json({ ok: false, error: 'GET or POST only' });
 }
 
+// PERSONA-BIGTHREE-1 (2026-12-25): Persona 18+ age gate inlined (12-fn limit).
+// Env: PERSONA_API_KEY, PERSONA_TEMPLATE_ID, PERSONA_WEBHOOK_SECRET,
+// PERSONA_COOKIE_SECRET. Entitlement: signed httpOnly cookie bound to
+// email, set ONLY after server re-fetch status=approved + reference-id
+// match. Webhook signature-verified ack; Vercel JSON parsing may lose
+// raw-body bytes, so webhook tries raw string then JSON.stringify --
+// return-flow re-fetch is authoritative either way.
+const personaConfigured = () => Boolean(process.env.PERSONA_API_KEY?.trim() && process.env.PERSONA_TEMPLATE_ID?.trim());
+const personaEnv = () => { const k = process.env.PERSONA_API_KEY?.trim() || '';
+  return k.startsWith('persona_sandbox_') ? 'sandbox' : k.startsWith('persona_production_') ? 'production' : k ? 'unknown-key-format' : 'not-seated'; };
+const personaStatus = () => ({ marker: 'PERSONA-BIGTHREE-1', configured: personaConfigured(), environment: personaEnv(),
+  webhookConfigured: Boolean(process.env.PERSONA_WEBHOOK_SECRET?.trim()),
+  cookieConfigured: Boolean(process.env.PERSONA_COOKIE_SECRET?.trim()),
+  envNames: ['PERSONA_API_KEY','PERSONA_TEMPLATE_ID','PERSONA_WEBHOOK_SECRET','PERSONA_COOKIE_SECRET'] });
+const personaSign = (p) => crypto.createHmac('sha256', process.env.PERSONA_COOKIE_SECRET || '').update(p).digest('base64url');
+function personaVerified(req, email) {
+  if (!process.env.PERSONA_COOKIE_SECRET || !email) return false;
+  const raw = (String(req.headers?.cookie || '').match(/asi-age-verified=([^;]+)/) || [])[1] || '';
+  const [payload, sig] = decodeURIComponent(raw).split('.'); if (!payload || !sig) return false;
+  const exp = personaSign(payload);
+  if (sig.length !== exp.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(exp))) return false;
+  try { const d = JSON.parse(Buffer.from(payload, 'base64url').toString());
+    return d.v === 1 && d.sub === email.toLowerCase() && d.exp > Date.now(); } catch { return false; }
+}
+function personaWebhookOk(rawBody, header) {
+  const s = process.env.PERSONA_WEBHOOK_SECRET?.trim() || ''; if (!s || !header) return false;
+  const now = Math.floor(Date.now() / 1000);
+  for (const set of String(header).trim().split(/\s+/)) {
+    const parts = Object.fromEntries(set.split(',').map((p) => p.split('=', 2)));
+    const ts = Number(parts.t), v1 = parts.v1 || ''; if (!ts || Math.abs(now - ts) > 300) continue;
+    const expected = crypto.createHmac('sha256', s).update(`${parts.t}.${rawBody}`).digest('hex');
+    if (v1.length === expected.length && crypto.timingSafeEqual(Buffer.from(v1), Buffer.from(expected))) return true;
+  } return false;
+}
+const personaSeen = new Set();
+async function handlePersona(req, res) {
+  const q = reqQuery(req); const action = String(q.action || 'status');
+  if (req.method === 'GET' && action === 'status') return res.status(200).json({ ok: true, ...personaStatus() });
+  if (req.method === 'GET' && action === 'verified')
+    return res.status(200).json({ ok: true, ...personaStatus(), verified: personaVerified(req, String(q.email || '')) });
+  if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'GET or POST only' });
+  const input = reqBody(req);
+  if (action === 'webhook') {
+    const raw = typeof req.body === 'string' ? req.body : JSON.stringify(req.body || {});
+    if (!personaWebhookOk(raw, req.headers?.['persona-signature']))
+      return res.status(401).json({ ok: false, error: 'Invalid Persona signature.' });
+    const name = input?.data?.attributes?.name || 'unknown';
+    const id = input?.data?.id || `${name}:${input?.data?.attributes?.payload?.data?.id || ''}`;
+    const duplicate = personaSeen.has(id); if (!duplicate) { personaSeen.add(id); if (personaSeen.size > 5000) personaSeen.clear(); }
+    return res.status(200).json({ ok: true, marker: 'PERSONA-BIGTHREE-1', event: name, duplicate,
+      entitlement: 'granted on return flow after approved re-fetch' });
+  }
+  const email = String(input.email || '').trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ ok: false, error: 'Valid account email required.' });
+  if (!personaConfigured()) return res.status(503).json({ ok: false, ...personaStatus(),
+    error: 'Age verification is not available on this deployment yet. No one is marked verified until Persona approves an inquiry.' });
+  if (input.action === 'create') {
+    const r = await fetch('https://api.withpersona.com/api/v1/inquiries', { method: 'POST',
+      headers: { Authorization: `Bearer ${process.env.PERSONA_API_KEY}`, 'Content-Type': 'application/json', 'Persona-Version': '2023-01-05' },
+      body: JSON.stringify({ data: { attributes: { 'inquiry-template-id': process.env.PERSONA_TEMPLATE_ID, 'reference-id': email } } }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d?.data?.id) return res.status(502).json({ ok: false, error: d?.errors?.[0]?.detail || `Persona inquiry failed (HTTP ${r.status}).` });
+    return res.status(200).json({ ok: true, ...personaStatus(), id: d.data.id,
+      url: `https://withpersona.com/verify?inquiry-id=${encodeURIComponent(d.data.id)}` });
+  }
+  if (input.action === 'complete') {
+    if (!process.env.PERSONA_COOKIE_SECRET) return res.status(503).json({ ok: false, ...personaStatus(), error: 'PERSONA_COOKIE_SECRET not seated.' });
+    const id = String(input.inquiryId || ''); if (!id) return res.status(400).json({ ok: false, error: 'inquiryId required.' });
+    const r = await fetch(`https://api.withpersona.com/api/v1/inquiries/${encodeURIComponent(id)}`,
+      { headers: { Authorization: `Bearer ${process.env.PERSONA_API_KEY}`, 'Persona-Version': '2023-01-05' } });
+    const d = await r.json().catch(() => ({})); const attrs = d?.data?.attributes || {};
+    const approved = r.ok && attrs.status === 'approved' && String(attrs['reference-id'] || '').toLowerCase() === email;
+    if (!approved) return res.status(403).json({ ok: false, ...personaStatus(), verified: false, error: 'Persona inquiry is not approved for this account.' });
+    const payload = Buffer.from(JSON.stringify({ v: 1, sub: email, inq: id, exp: Date.now() + 365*24*60*60*1000 })).toString('base64url');
+    res.setHeader('Set-Cookie', `asi-age-verified=${encodeURIComponent(`${payload}.${personaSign(payload)}`)}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${60*60*24*365}`);
+    return res.status(200).json({ ok: true, ...personaStatus(), verified: true });
+  }
+  return res.status(400).json({ ok: false, error: 'Unknown action.' });
+}
+
 export default async function handler(req, res) {
   const r = String(reqQuery(req).r || '');
   if (r === 'bridge-vision' || r === 'bridge-bigthree') return handleBridge(req, res, r); // BRIDGE-1
+  if (r === 'persona') return handlePersona(req, res); // PERSONA-BIGTHREE-1
   if (r === 'connectors' || r.startsWith('connectors-') || r === 'connector') return handleConnectors(req, res, r);
   if (r.startsWith('muse-network-')) return handleMuseBridge(req, res, r);
   if (['connector-mcp', 'connector-docs', 'connector-docs-page', 'openapi', 'mcp-json'].includes(r)) return handleMcp(req, res, r);
