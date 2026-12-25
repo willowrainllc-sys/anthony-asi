@@ -266,56 +266,63 @@ function redirectUriFor(id) { return `${ASI_ORIGIN}/api/connectors/oauth/${id}/c
 function ownerKeyOk(req) {
   const expected = (process.env.ASI_CONNECTORS_OWNER_KEY || process.env.CONNECTORS_OWNER_KEY || '').trim();
   if (!expected) return false;
-  const given = String(req.headers?.['x-asi-owner-key'] || '');
+  const given = String(req.headers?.['x-asi-owner-key'] || String(req.headers?.authorization || '').replace(/^Bearer\s+/i, '') || '');
   const a = Buffer.from(expected); const b = Buffer.from(given);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 const ownerKeyConfigured = () => Boolean((process.env.ASI_CONNECTORS_OWNER_KEY || process.env.CONNECTORS_OWNER_KEY || '').trim());
 
-// OAuth provider configs (ported from the reference implementation,
+// OAuth provider configs — FULL official scopes (ASI-FULLSCOPE-MCP-1):
+// read+write scopes are requested up front per Anthony's direction; the
+// provider consent screen + provider app review still govern what is
+// actually granted (Google restricted scopes, Meta permissions, Shopify
+// protected data etc. may need provider verification). Notion/Zoom/
+// Calendly grant by app capabilities rather than scope strings, so their
+// scope list is empty and capabilities are set in the provider app.
+// (ported from the reference implementation,
 // ASI redirect URIs; Instagram/Threads keep their OWN env prefixes).
 const googleOAuth = (scopes) => ({ env: 'GOOGLE', pkce: true, authorizeUrl: 'https://accounts.google.com/o/oauth2/v2/auth', tokenUrl: 'https://oauth2.googleapis.com/token', scopes: ['openid', 'email', 'profile', ...scopes], authorizeParams: { access_type: 'offline', prompt: 'consent select_account' }, userinfoUrl: 'https://openidconnect.googleapis.com/v1/userinfo', label: (d) => d.email });
 const microsoftOAuth = (scopes) => ({ env: 'MICROSOFT', pkce: true, authorizeUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize', tokenUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/token', scopes: ['openid', 'email', 'profile', 'offline_access', ...scopes], authorizeParams: { prompt: 'select_account' }, userinfoUrl: 'https://graph.microsoft.com/v1.0/me', label: (d) => d.mail || d.userPrincipalName });
 const metaOAuth = (scopes) => ({ env: 'META', authorizeUrl: 'https://www.facebook.com/v21.0/dialog/oauth', tokenUrl: 'https://graph.facebook.com/v21.0/oauth/access_token', scopes, userinfoUrl: 'https://graph.facebook.com/me?fields=id,name', label: (d) => d.name });
 const OAUTH_PROVIDERS = {
-  gmail: googleOAuth(['https://www.googleapis.com/auth/gmail.readonly', 'https://www.googleapis.com/auth/gmail.send']),
-  'google-calendar': googleOAuth(['https://www.googleapis.com/auth/calendar.readonly']),
-  'google-drive': googleOAuth(['https://www.googleapis.com/auth/drive.readonly']),
-  'google-docs': googleOAuth(['https://www.googleapis.com/auth/documents.readonly']),
-  'google-sheets': googleOAuth(['https://www.googleapis.com/auth/spreadsheets.readonly']),
-  'google-contacts': googleOAuth(['https://www.googleapis.com/auth/contacts.readonly']),
-  'google-tasks': googleOAuth(['https://www.googleapis.com/auth/tasks.readonly']),
-  'google-slides': googleOAuth(['https://www.googleapis.com/auth/presentations.readonly']),
-  'google-forms': googleOAuth(['https://www.googleapis.com/auth/forms.readonly']),
-  outlook: microsoftOAuth(['Mail.Read']),
-  'outlook-calendar': microsoftOAuth(['Calendars.Read']),
-  'outlook-contacts': microsoftOAuth(['Contacts.Read']),
+  gmail: googleOAuth(['https://mail.google.com/', 'https://www.googleapis.com/auth/gmail.modify', 'https://www.googleapis.com/auth/gmail.send', 'https://www.googleapis.com/auth/gmail.compose', 'https://www.googleapis.com/auth/gmail.labels']),
+  'google-calendar': googleOAuth(['https://www.googleapis.com/auth/calendar', 'https://www.googleapis.com/auth/calendar.events']),
+  'google-drive': googleOAuth(['https://www.googleapis.com/auth/drive', 'https://www.googleapis.com/auth/drive.file']),
+  'google-docs': googleOAuth(['https://www.googleapis.com/auth/documents', 'https://www.googleapis.com/auth/drive.file']),
+  'google-sheets': googleOAuth(['https://www.googleapis.com/auth/spreadsheets', 'https://www.googleapis.com/auth/drive.file']),
+  'google-contacts': googleOAuth(['https://www.googleapis.com/auth/contacts']),
+  'google-tasks': googleOAuth(['https://www.googleapis.com/auth/tasks']),
+  'google-slides': googleOAuth(['https://www.googleapis.com/auth/presentations', 'https://www.googleapis.com/auth/drive.file']),
+  'google-forms': googleOAuth(['https://www.googleapis.com/auth/forms.body', 'https://www.googleapis.com/auth/forms.responses.readonly', 'https://www.googleapis.com/auth/drive.file']),
+  outlook: microsoftOAuth(['Mail.ReadWrite', 'Mail.Send']),
+  'outlook-calendar': microsoftOAuth(['Calendars.ReadWrite']),
+  'outlook-contacts': microsoftOAuth(['Contacts.ReadWrite']),
   notion: { env: 'NOTION', authorizeUrl: 'https://api.notion.com/v1/oauth/authorize', tokenUrl: 'https://api.notion.com/v1/oauth/token', scopes: [], authorizeParams: { owner: 'user' }, tokenAuth: 'basic', label: (d) => d.workspace_name },
-  github: { env: 'GITHUB', authorizeUrl: 'https://github.com/login/oauth/authorize', tokenUrl: 'https://github.com/login/oauth/access_token', scopes: ['read:user', 'repo'], userinfoUrl: 'https://api.github.com/user', label: (d) => d.login },
-  slack: { env: 'SLACK', authorizeUrl: 'https://slack.com/oauth/v2/authorize', tokenUrl: 'https://slack.com/api/oauth.v2.access', scopes: ['channels:read', 'groups:read', 'chat:write', 'chat:write.public'], label: (d) => d.team?.name },
-  dropbox: { env: 'DROPBOX', authorizeUrl: 'https://www.dropbox.com/oauth2/authorize', tokenUrl: 'https://api.dropboxapi.com/oauth2/token', scopes: ['files.metadata.read', 'files.content.read'], authorizeParams: { token_access_type: 'offline' }, pkce: true, userinfoUrl: 'https://api.dropboxapi.com/2/users/get_current_account', userinfoMethod: 'POST', label: (d) => d.email },
+  github: { env: 'GITHUB', authorizeUrl: 'https://github.com/login/oauth/authorize', tokenUrl: 'https://github.com/login/oauth/access_token', scopes: ['read:user', 'user:email', 'repo', 'workflow', 'gist', 'notifications', 'project'], userinfoUrl: 'https://api.github.com/user', label: (d) => d.login },
+  slack: { env: 'SLACK', authorizeUrl: 'https://slack.com/oauth/v2/authorize', tokenUrl: 'https://slack.com/api/oauth.v2.access', scopes: ['channels:read', 'groups:read', 'channels:manage', 'groups:write', 'chat:write', 'chat:write.public', 'users:read', 'files:read', 'files:write', 'reactions:write', 'pins:write', 'im:read', 'im:write', 'mpim:read', 'mpim:write'], label: (d) => d.team?.name },
+  dropbox: { env: 'DROPBOX', authorizeUrl: 'https://www.dropbox.com/oauth2/authorize', tokenUrl: 'https://api.dropboxapi.com/oauth2/token', scopes: ['account_info.read', 'files.metadata.read', 'files.metadata.write', 'files.content.read', 'files.content.write', 'sharing.read', 'sharing.write'], authorizeParams: { token_access_type: 'offline' }, pkce: true, userinfoUrl: 'https://api.dropboxapi.com/2/users/get_current_account', userinfoMethod: 'POST', label: (d) => d.email },
   linear: { env: 'LINEAR', authorizeUrl: 'https://linear.app/oauth/authorize', tokenUrl: 'https://api.linear.app/oauth/token', scopes: ['read', 'write'], authorizeParams: { prompt: 'consent' } },
   asana: { env: 'ASANA', authorizeUrl: 'https://app.asana.com/-/oauth_authorize', tokenUrl: 'https://app.asana.com/-/oauth_token', scopes: ['default'], userinfoUrl: 'https://app.asana.com/api/1.0/users/me', label: (d) => d.data?.email },
-  figma: { env: 'FIGMA', authorizeUrl: 'https://www.figma.com/oauth', tokenUrl: 'https://api.figma.com/v1/oauth/token', scopes: ['file_read', 'current_user:read'], userinfoUrl: 'https://api.figma.com/v1/me', label: (d) => d.email || d.handle },
-  canva: { env: 'CANVA', authorizeUrl: 'https://www.canva.com/api/oauth/authorize', tokenUrl: 'https://api.canva.com/rest/v1/oauth/token', scopes: ['design:content:read', 'design:meta:read', 'profile:read'], tokenAuth: 'basic', pkce: true },
+  figma: { env: 'FIGMA', authorizeUrl: 'https://www.figma.com/oauth', tokenUrl: 'https://api.figma.com/v1/oauth/token', scopes: ['file_read', 'current_user:read', 'file_comments:write'], userinfoUrl: 'https://api.figma.com/v1/me', label: (d) => d.email || d.handle },
+  canva: { env: 'CANVA', authorizeUrl: 'https://www.canva.com/api/oauth/authorize', tokenUrl: 'https://api.canva.com/rest/v1/oauth/token', scopes: ['design:content:read', 'design:content:write', 'design:meta:read', 'profile:read', 'asset:read', 'asset:write', 'folder:read', 'folder:write', 'comment:read', 'comment:write', 'brandtemplate:meta:read', 'brandtemplate:content:read'], tokenAuth: 'basic', pkce: true },
   zoom: { env: 'ZOOM', authorizeUrl: 'https://zoom.us/oauth/authorize', tokenUrl: 'https://zoom.us/oauth/token', scopes: [], tokenAuth: 'basic', userinfoUrl: 'https://api.zoom.us/v2/users/me', label: (d) => d.email },
-  hubspot: { env: 'HUBSPOT', authorizeUrl: 'https://app.hubspot.com/oauth/authorize', tokenUrl: 'https://api.hubapi.com/oauth/v1/token', scopes: ['crm.objects.contacts.read'] },
-  atlassian: { env: 'ATLASSIAN', authorizeUrl: 'https://auth.atlassian.com/authorize', tokenUrl: 'https://auth.atlassian.com/oauth/token', scopes: ['read:jira-work', 'read:confluence-content.all', 'offline_access'], authorizeParams: { audience: 'api.atlassian.com', prompt: 'consent' }, userinfoUrl: 'https://api.atlassian.com/me', label: (d) => d.email || d.name },
-  box: { env: 'BOX', authorizeUrl: 'https://account.box.com/api/oauth2/authorize', tokenUrl: 'https://api.box.com/oauth2/token', scopes: [], userinfoUrl: 'https://api.box.com/2.0/users/me', label: (d) => d.login || d.name },
-  todoist: { env: 'TODOIST', authorizeUrl: 'https://todoist.com/oauth/authorize', tokenUrl: 'https://todoist.com/oauth/access_token', scopes: ['data:read_write'] },
+  hubspot: { env: 'HUBSPOT', authorizeUrl: 'https://app.hubspot.com/oauth/authorize', tokenUrl: 'https://api.hubapi.com/oauth/v1/token', scopes: ['crm.objects.contacts.read', 'crm.objects.contacts.write', 'crm.objects.companies.read', 'crm.objects.companies.write', 'crm.objects.deals.read', 'crm.objects.deals.write', 'crm.objects.owners.read', 'tickets'] },
+  atlassian: { env: 'ATLASSIAN', authorizeUrl: 'https://auth.atlassian.com/authorize', tokenUrl: 'https://auth.atlassian.com/oauth/token', scopes: ['read:jira-work', 'write:jira-work', 'manage:jira-project', 'read:confluence-content.all', 'write:confluence-content', 'read:confluence-space.summary', 'offline_access'], authorizeParams: { audience: 'api.atlassian.com', prompt: 'consent' }, userinfoUrl: 'https://api.atlassian.com/me', label: (d) => d.email || d.name },
+  box: { env: 'BOX', authorizeUrl: 'https://account.box.com/api/oauth2/authorize', tokenUrl: 'https://api.box.com/oauth2/token', scopes: ['root_readwrite'], userinfoUrl: 'https://api.box.com/2.0/users/me', label: (d) => d.login || d.name },
+  todoist: { env: 'TODOIST', authorizeUrl: 'https://todoist.com/oauth/authorize', tokenUrl: 'https://todoist.com/oauth/access_token', scopes: ['data:read_write', 'data:delete', 'project:delete'] },
   calendly: { env: 'CALENDLY', authorizeUrl: 'https://auth.calendly.com/oauth/authorize', tokenUrl: 'https://auth.calendly.com/oauth/token', scopes: [], tokenAuth: 'basic', userinfoUrl: 'https://api.calendly.com/users/me', label: (d) => d.resource?.email },
-  typeform: { env: 'TYPEFORM', authorizeUrl: 'https://api.typeform.com/oauth/authorize', tokenUrl: 'https://api.typeform.com/oauth/token', scopes: ['forms:read', 'responses:read'], userinfoUrl: 'https://api.typeform.com/me', label: (d) => d.email },
-  gumroad: { env: 'GUMROAD', authorizeUrl: 'https://gumroad.com/oauth/authorize', tokenUrl: 'https://api.gumroad.com/oauth/token', scopes: ['view_sales'] },
-  shopify: { env: 'SHOPIFY', authorizeUrl: 'https://{shop}.myshopify.com/admin/oauth/authorize', tokenUrl: 'https://{shop}.myshopify.com/admin/oauth/access_token', scopes: ['read_products', 'read_orders'] },
-  facebook: metaOAuth(['public_profile', 'email', 'pages_show_list', 'pages_read_engagement']),
+  typeform: { env: 'TYPEFORM', authorizeUrl: 'https://api.typeform.com/oauth/authorize', tokenUrl: 'https://api.typeform.com/oauth/token', scopes: ['accounts:read', 'forms:read', 'forms:write', 'responses:read', 'themes:read', 'themes:write', 'images:read', 'images:write', 'webhooks:read', 'webhooks:write'], userinfoUrl: 'https://api.typeform.com/me', label: (d) => d.email },
+  gumroad: { env: 'GUMROAD', authorizeUrl: 'https://gumroad.com/oauth/authorize', tokenUrl: 'https://api.gumroad.com/oauth/token', scopes: ['view_profile', 'edit_profile', 'view_sales', 'edit_products', 'view_payouts', 'edit_payments'] },
+  shopify: { env: 'SHOPIFY', authorizeUrl: 'https://{shop}.myshopify.com/admin/oauth/authorize', tokenUrl: 'https://{shop}.myshopify.com/admin/oauth/access_token', scopes: ['read_products', 'write_products', 'read_orders', 'write_orders', 'read_customers', 'write_customers', 'read_inventory', 'write_inventory', 'read_content', 'write_content', 'read_themes', 'write_themes', 'read_fulfillments', 'write_fulfillments', 'read_shipping', 'write_shipping'] },
+  facebook: metaOAuth(['public_profile', 'email', 'pages_show_list', 'pages_read_engagement', 'pages_manage_posts', 'pages_manage_engagement', 'pages_manage_metadata', 'pages_read_user_content', 'business_management']),
   'facebook-graph': metaOAuth(['public_profile', 'email']),
-  messenger: metaOAuth(['pages_messaging', 'pages_show_list']),
-  'meta-business-manager': metaOAuth(['business_management']),
-  instagram: { env: 'INSTAGRAM', authorizeUrl: 'https://www.instagram.com/oauth/authorize', tokenUrl: 'https://api.instagram.com/oauth/access_token', scopes: ['instagram_business_basic'], userinfoUrl: 'https://graph.instagram.com/me?fields=id,username', label: (d) => d.username },
-  'instagram-messages': metaOAuth(['instagram_manage_messages']),
-  threads: { env: 'THREADS', authorizeUrl: 'https://threads.net/oauth/authorize', tokenUrl: 'https://graph.threads.net/oauth/access_token', scopes: ['threads_basic'], userinfoUrl: 'https://graph.threads.net/v1.0/me?fields=id,username', label: (d) => d.username },
-  'threads-messages': { env: 'THREADS', authorizeUrl: 'https://threads.net/oauth/authorize', tokenUrl: 'https://graph.threads.net/oauth/access_token', scopes: ['threads_basic', 'threads_manage_replies'] },
-  square: { env: 'SQUARE', authorizeUrl: 'https://connect.squareup.com/oauth2/authorize', tokenUrl: 'https://connect.squareup.com/oauth2/token', scopes: ['MERCHANT_PROFILE_READ'], userinfoUrl: 'https://connect.squareup.com/v2/locations', label: (d) => d.locations?.[0]?.name },
+  messenger: metaOAuth(['pages_messaging', 'pages_show_list', 'pages_manage_metadata', 'pages_read_engagement']),
+  'meta-business-manager': metaOAuth(['business_management', 'pages_show_list', 'pages_manage_posts', 'pages_manage_engagement', 'ads_management', 'ads_read']),
+  instagram: { env: 'INSTAGRAM', authorizeUrl: 'https://www.instagram.com/oauth/authorize', tokenUrl: 'https://api.instagram.com/oauth/access_token', scopes: ['instagram_business_basic', 'instagram_business_content_publish', 'instagram_business_manage_messages', 'instagram_business_manage_comments', 'instagram_business_manage_insights'], userinfoUrl: 'https://graph.instagram.com/me?fields=id,username', label: (d) => d.username },
+  'instagram-messages': metaOAuth(['instagram_manage_messages', 'instagram_basic', 'pages_show_list', 'pages_manage_metadata']),
+  threads: { env: 'THREADS', authorizeUrl: 'https://threads.net/oauth/authorize', tokenUrl: 'https://graph.threads.net/oauth/access_token', scopes: ['threads_basic', 'threads_content_publish', 'threads_manage_replies', 'threads_read_replies', 'threads_manage_insights', 'threads_keyword_search'], userinfoUrl: 'https://graph.threads.net/v1.0/me?fields=id,username', label: (d) => d.username },
+  'threads-messages': { env: 'THREADS', authorizeUrl: 'https://threads.net/oauth/authorize', tokenUrl: 'https://graph.threads.net/oauth/access_token', scopes: ['threads_basic', 'threads_content_publish', 'threads_manage_replies', 'threads_read_replies'] },
+  square: { env: 'SQUARE', authorizeUrl: 'https://connect.squareup.com/oauth2/authorize', tokenUrl: 'https://connect.squareup.com/oauth2/token', scopes: ['MERCHANT_PROFILE_READ', 'PAYMENTS_READ', 'PAYMENTS_WRITE', 'ORDERS_READ', 'ORDERS_WRITE', 'CUSTOMERS_READ', 'CUSTOMERS_WRITE', 'INVOICES_READ', 'INVOICES_WRITE', 'ITEMS_READ', 'ITEMS_WRITE', 'INVENTORY_READ', 'INVENTORY_WRITE'], userinfoUrl: 'https://connect.squareup.com/v2/locations', label: (d) => d.locations?.[0]?.name },
 };
 function oauthCreds(id) {
   const p = OAUTH_PROVIDERS[id];
@@ -570,7 +577,7 @@ async function catalogEntry(req, def, { live = true } = {}) {
     reason, blockedReason: status === 'blocked' ? reason : null,
     missingEnv: status === 'connected' ? [] : missing, missing: status === 'connected' ? [] : missing,
     envNames: [...(oauth ? [`${oauth.env}_OAUTH_CLIENT_ID`, `${oauth.env}_OAUTH_CLIENT_SECRET`] : []), ...(def.env || [])],
-    oauthReady, redirectUri: oauth || def.id === 'plaid' ? redirectUriFor(def.id) : null,
+    oauthReady, oauthScopes: oauth ? oauth.scopes : [], fullScope: true, scopeNote: oauth ? (oauth.scopes.length ? 'Full official read+write scopes requested at consent; provider review/consent governs the actual grant.' : 'Provider grants by app capabilities (set in the provider app), not scope strings.') : 'API-key/env credential: scope is whatever the seated key carries; writes still need approval.', redirectUri: oauth || def.id === 'plaid' ? redirectUriFor(def.id) : null,
     pasteToken: def.paste ? { supported: true, tokenUrl: def.paste.url, label: def.paste.label, extraFields: def.paste.extra || [] } : { supported: false },
     tokenUrl: def.paste?.url || null,
     setupSteps: setupStepsFor(def),
@@ -635,7 +642,7 @@ const tq = (a, k, fb = '') => encodeURIComponent(String(a?.[k] ?? fb));
 const ts = (a, k) => String(a?.[k] ?? '').trim();
 const CONNECTOR_TOOLS = [
   { id: 'gmail.search', connectorId: 'gmail', name: 'Search mail', description: 'Search Gmail messages.', params: [{ name: 'query', type: 'string', required: true, description: 'Gmail search query' }], run: async (c, a) => { const d = await providerHttp(`https://gmail.googleapis.com/gmail/v1/users/me/messages?q=${tq(a, 'query')}&maxResults=10`, { headers: bearer(c.token) }, c.token); return { count: d.messages?.length || 0, ids: (d.messages || []).map((m) => m.id) }; } },
-  { id: 'gmail.send', connectorId: 'gmail', name: 'Send mail', description: 'Send a Gmail message. Write — needs approval; needs gmail.send scope.', write: true, params: [{ name: 'to', type: 'string', required: true, description: 'Recipient' }, { name: 'subject', type: 'string', required: true, description: 'Subject' }, { name: 'body', type: 'string', required: true, description: 'Body text' }], run: async (c, a) => { if (c.meta?.scope && !String(c.meta.scope).includes('gmail.send')) throw new Error('Connected grant lacks gmail.send scope — reconnect Gmail in ASI to grant it.'); const raw = Buffer.from(`To: ${ts(a, 'to')}\r\nSubject: ${ts(a, 'subject')}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${ts(a, 'body')}`).toString('base64url'); return providerHttp('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json' }), body: JSON.stringify({ raw }) }, c.token); } },
+  { id: 'gmail.send', connectorId: 'gmail', name: 'Send mail', description: 'Send a Gmail message. Write — needs approval; needs gmail.send scope.', write: true, params: [{ name: 'to', type: 'string', required: true, description: 'Recipient' }, { name: 'subject', type: 'string', required: true, description: 'Subject' }, { name: 'body', type: 'string', required: true, description: 'Body text' }], run: async (c, a) => { if (c.meta?.scope && !String(c.meta.scope).includes('gmail.send') && !String(c.meta.scope).includes('mail.google.com')) throw new Error('Connected grant lacks gmail.send scope — reconnect Gmail in ASI to grant it.'); const raw = Buffer.from(`To: ${ts(a, 'to')}\r\nSubject: ${ts(a, 'subject')}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${ts(a, 'body')}`).toString('base64url'); return providerHttp('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json' }), body: JSON.stringify({ raw }) }, c.token); } },
   { id: 'calendar.list', connectorId: 'google-calendar', name: 'List events', description: 'List upcoming Google Calendar events.', params: [], run: async (c) => { const d = await providerHttp(`https://www.googleapis.com/calendar/v3/calendars/primary/events?timeMin=${encodeURIComponent(new Date().toISOString())}&maxResults=10&singleEvents=true&orderBy=startTime`, { headers: bearer(c.token) }, c.token); return (d.items || []).map((e) => ({ summary: e.summary, start: e.start, end: e.end })); } },
   { id: 'drive.search', connectorId: 'google-drive', name: 'Search Drive', description: 'Search Google Drive files by name.', params: [{ name: 'query', type: 'string', required: true, description: 'File name search' }], run: async (c, a) => { const d = await providerHttp(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(`name contains '${ts(a, 'query').replace(/'/g, '')}'`)}&pageSize=10&fields=files(id,name,mimeType,modifiedTime)`, { headers: bearer(c.token) }, c.token); return d.files || []; } },
   { id: 'docs.get', connectorId: 'google-docs', name: 'Get document', description: 'Read a Google Doc by id (title + text excerpt).', params: [{ name: 'documentId', type: 'string', required: true, description: 'Document id' }], run: async (c, a) => { if (!/^[\w-]+$/.test(ts(a, 'documentId'))) throw new Error('documentId looks invalid.'); const d = await providerHttp(`https://docs.googleapis.com/v1/documents/${ts(a, 'documentId')}`, { headers: bearer(c.token) }, c.token); const text = (d.body?.content || []).flatMap((el) => (el.paragraph?.elements || []).map((e) => e.textRun?.content || '')).join(''); return { title: d.title, text: text.slice(0, 6000), truncated: text.length > 6000 }; } },
@@ -679,6 +686,45 @@ const CONNECTOR_TOOLS = [
   { id: 'gumroad.sales', connectorId: 'gumroad', name: 'List sales', description: 'List Gumroad sales.', params: [], run: async (c) => { const d = await providerHttp('https://api.gumroad.com/v2/sales', { headers: bearer(c.token) }, c.token); return (d.sales || []).slice(0, 10).map((s) => ({ id: s.id, product: s.product_name, price: s.price, created: s.created_at })); } },
   { id: 'printful.stores', connectorId: 'printful', name: 'List stores', description: 'List Printful stores.', params: [], run: async (c) => { const d = await providerHttp('https://api.printful.com/stores', { headers: bearer(c.token) }, c.token); return d.result || []; } },
   { id: 'twilio.account', connectorId: 'twilio', name: 'Account', description: 'Twilio account check.', params: [], run: (c) => providerHttp(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(c.meta?.accountSid || '')}.json`, { headers: { authorization: `Basic ${Buffer.from(`${c.meta?.accountSid}:${c.token}`).toString('base64')}` } }, c.token) },
+  // ---- Full-scope write tools (ASI-FULLSCOPE-MCP-1) ----
+  // Every entry is write:true, so the approval gate above (and the MCP
+  // gate below) holds it at executed:false until an owner/auth approval
+  // token bound to tool+args is presented with a real credential.
+  { id: 'calendar.create_event', connectorId: 'google-calendar', name: 'Create event', description: 'Create a Google Calendar event. Write — needs approval; needs calendar scope.', write: true, params: [{ name: 'summary', type: 'string', required: true, description: 'Event title' }, { name: 'start', type: 'string', required: true, description: 'Start ISO datetime' }, { name: 'end', type: 'string', required: true, description: 'End ISO datetime' }, { name: 'description', type: 'string', description: 'Description' }, { name: 'calendarId', type: 'string', description: 'Calendar id (default primary)' }], run: (c, a) => providerHttp(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(ts(a, 'calendarId') || 'primary')}/events`, { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json' }), body: JSON.stringify({ summary: ts(a, 'summary'), description: ts(a, 'description'), start: { dateTime: ts(a, 'start') }, end: { dateTime: ts(a, 'end') } }) }, c.token) },
+  { id: 'tasks.create', connectorId: 'google-tasks', name: 'Create task', description: 'Create a Google Task. Write — needs approval; needs tasks scope.', write: true, params: [{ name: 'title', type: 'string', required: true, description: 'Task title' }, { name: 'notes', type: 'string', description: 'Notes' }, { name: 'tasklistId', type: 'string', description: 'Tasklist id (default @default)' }], run: (c, a) => providerHttp(`https://tasks.googleapis.com/tasks/v1/lists/${encodeURIComponent(ts(a, 'tasklistId') || '@default')}/tasks`, { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json' }), body: JSON.stringify({ title: ts(a, 'title'), notes: ts(a, 'notes') }) }, c.token) },
+  { id: 'drive.create_folder', connectorId: 'google-drive', name: 'Create folder', description: 'Create a Google Drive folder. Write — needs approval; needs drive scope.', write: true, params: [{ name: 'name', type: 'string', required: true, description: 'Folder name' }, { name: 'parentId', type: 'string', description: 'Parent folder id' }], run: (c, a) => providerHttp('https://www.googleapis.com/drive/v3/files', { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json' }), body: JSON.stringify({ name: ts(a, 'name'), mimeType: 'application/vnd.google-apps.folder', ...(ts(a, 'parentId') ? { parents: [ts(a, 'parentId')] } : {}) }) }, c.token) },
+  { id: 'drive.share', connectorId: 'google-drive', name: 'Share file', description: 'Share a Drive file with a person. Write/share — needs approval; needs drive scope.', write: true, params: [{ name: 'fileId', type: 'string', required: true, description: 'File id' }, { name: 'email', type: 'string', required: true, description: 'Recipient email' }, { name: 'role', type: 'string', description: 'reader|commenter|writer (default reader)' }], run: (c, a) => { if (!/^[\w-]+$/.test(ts(a, 'fileId'))) throw new Error('fileId looks invalid.'); const role = ['reader', 'commenter', 'writer'].includes(ts(a, 'role')) ? ts(a, 'role') : 'reader'; return providerHttp(`https://www.googleapis.com/drive/v3/files/${ts(a, 'fileId')}/permissions`, { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json' }), body: JSON.stringify({ type: 'user', role, emailAddress: ts(a, 'email') }) }, c.token); } },
+  { id: 'docs.create', connectorId: 'google-docs', name: 'Create document', description: 'Create a Google Doc. Write — needs approval; needs documents scope.', write: true, params: [{ name: 'title', type: 'string', required: true, description: 'Document title' }], run: (c, a) => providerHttp('https://docs.googleapis.com/v1/documents', { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json' }), body: JSON.stringify({ title: ts(a, 'title') }) }, c.token) },
+  { id: 'sheets.append', connectorId: 'google-sheets', name: 'Append row', description: 'Append a row (comma-separated values) to a sheet. Write — needs approval; needs spreadsheets scope.', write: true, params: [{ name: 'spreadsheetId', type: 'string', required: true, description: 'Spreadsheet id' }, { name: 'range', type: 'string', description: 'Range, e.g. Sheet1!A1 (default A1)' }, { name: 'values', type: 'string', required: true, description: 'Comma-separated cell values' }], run: (c, a) => { if (!/^[\w-]+$/.test(ts(a, 'spreadsheetId'))) throw new Error('spreadsheetId looks invalid.'); return providerHttp(`https://sheets.googleapis.com/v4/spreadsheets/${ts(a, 'spreadsheetId')}/values/${encodeURIComponent(ts(a, 'range') || 'A1')}:append?valueInputOption=USER_ENTERED`, { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json' }), body: JSON.stringify({ values: [ts(a, 'values').split(',').map((v) => v.trim())] }) }, c.token); } },
+  { id: 'slides.create', connectorId: 'google-slides', name: 'Create presentation', description: 'Create a Google Slides presentation. Write — needs approval; needs presentations scope.', write: true, params: [{ name: 'title', type: 'string', required: true, description: 'Title' }], run: (c, a) => providerHttp('https://slides.googleapis.com/v1/presentations', { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json' }), body: JSON.stringify({ title: ts(a, 'title') }) }, c.token) },
+  { id: 'forms.create', connectorId: 'google-forms', name: 'Create form', description: 'Create a Google Form. Write — needs approval; needs forms.body scope.', write: true, params: [{ name: 'title', type: 'string', required: true, description: 'Form title' }], run: (c, a) => providerHttp('https://forms.googleapis.com/v1/forms', { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json' }), body: JSON.stringify({ info: { title: ts(a, 'title') } }) }, c.token) },
+  { id: 'outlook.send', connectorId: 'outlook', name: 'Send mail', description: 'Send Outlook mail via Microsoft Graph. Write/message — needs approval; needs Mail.Send scope.', write: true, params: [{ name: 'to', type: 'string', required: true, description: 'Recipient email' }, { name: 'subject', type: 'string', required: true, description: 'Subject' }, { name: 'body', type: 'string', required: true, description: 'Body text' }], run: (c, a) => providerHttp('https://graph.microsoft.com/v1.0/me/sendMail', { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json' }), body: JSON.stringify({ message: { subject: ts(a, 'subject'), body: { contentType: 'Text', content: ts(a, 'body') }, toRecipients: [{ emailAddress: { address: ts(a, 'to') } }] }, saveToSentItems: true }) }, c.token) },
+  { id: 'outlook_calendar.create_event', connectorId: 'outlook-calendar', name: 'Create event', description: 'Create an Outlook calendar event. Write — needs approval; needs Calendars.ReadWrite scope.', write: true, params: [{ name: 'subject', type: 'string', required: true, description: 'Event title' }, { name: 'start', type: 'string', required: true, description: 'Start ISO datetime' }, { name: 'end', type: 'string', required: true, description: 'End ISO datetime' }], run: (c, a) => providerHttp('https://graph.microsoft.com/v1.0/me/events', { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json' }), body: JSON.stringify({ subject: ts(a, 'subject'), start: { dateTime: ts(a, 'start'), timeZone: 'UTC' }, end: { dateTime: ts(a, 'end'), timeZone: 'UTC' } }) }, c.token) },
+  { id: 'facebook.page_post', connectorId: 'facebook', name: 'Post to Page', description: 'Post to a Facebook Page (page token / pages_manage_posts). Write/message — needs approval.', write: true, params: [{ name: 'pageId', type: 'string', required: true, description: 'Page id' }, { name: 'message', type: 'string', required: true, description: 'Post text' }, { name: 'link', type: 'string', description: 'Optional link' }], run: (c, a) => { if (!/^\d+$/.test(ts(a, 'pageId'))) throw new Error('pageId must be numeric.'); return providerHttp(`https://graph.facebook.com/v21.0/${ts(a, 'pageId')}/feed`, { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json' }), body: JSON.stringify({ message: ts(a, 'message'), ...(ts(a, 'link') ? { link: ts(a, 'link') } : {}) }) }, c.token); } },
+  { id: 'messenger.send', connectorId: 'messenger', name: 'Send Messenger message', description: 'Send a Messenger message from a Page (pages_messaging, 24h window rules apply). Write/message — needs approval.', write: true, params: [{ name: 'pageId', type: 'string', required: true, description: 'Page id' }, { name: 'recipientId', type: 'string', required: true, description: 'Recipient PSID' }, { name: 'text', type: 'string', required: true, description: 'Message text' }], run: (c, a) => providerHttp(`https://graph.facebook.com/v21.0/${encodeURIComponent(ts(a, 'pageId'))}/messages`, { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json' }), body: JSON.stringify({ recipient: { id: ts(a, 'recipientId') }, messaging_type: 'RESPONSE', message: { text: ts(a, 'text') } }) }, c.token) },
+  { id: 'threads.post', connectorId: 'threads', name: 'Post to Threads', description: 'Publish a Threads text post (threads_content_publish). Write/message — needs approval.', write: true, params: [{ name: 'text', type: 'string', required: true, description: 'Post text' }], run: async (c, a) => { const me = await providerHttp('https://graph.threads.net/v1.0/me?fields=id', { headers: bearer(c.token) }, c.token); const box = await providerHttp(`https://graph.threads.net/v1.0/${me.id}/threads`, { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json' }), body: JSON.stringify({ media_type: 'TEXT', text: ts(a, 'text') }) }, c.token); return providerHttp(`https://graph.threads.net/v1.0/${me.id}/threads_publish`, { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json' }), body: JSON.stringify({ creation_id: box.id }) }, c.token); } },
+  { id: 'instagram.publish', connectorId: 'instagram', name: 'Publish Instagram post', description: 'Publish an Instagram image post from a public image URL (instagram_business_content_publish). Write/message — needs approval.', write: true, params: [{ name: 'imageUrl', type: 'string', required: true, description: 'Public image URL' }, { name: 'caption', type: 'string', description: 'Caption' }], run: async (c, a) => { const me = await providerHttp('https://graph.instagram.com/me?fields=id', { headers: bearer(c.token) }, c.token); const box = await providerHttp(`https://graph.instagram.com/v21.0/${me.id}/media`, { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json' }), body: JSON.stringify({ image_url: ts(a, 'imageUrl'), caption: ts(a, 'caption') }) }, c.token); return providerHttp(`https://graph.instagram.com/v21.0/${me.id}/media_publish`, { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json' }), body: JSON.stringify({ creation_id: box.id }) }, c.token); } },
+  { id: 'canva.create_design', connectorId: 'canva', name: 'Create design', description: 'Create a Canva design (design:content:write). Write — needs approval.', write: true, params: [{ name: 'title', type: 'string', description: 'Design title' }, { name: 'preset', type: 'string', description: 'Preset name, e.g. doc, presentation, whiteboard (default doc)' }], run: (c, a) => providerHttp('https://api.canva.com/rest/v1/designs', { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json' }), body: JSON.stringify({ design_type: { type: 'preset', name: ts(a, 'preset') || 'doc' }, ...(ts(a, 'title') ? { title: ts(a, 'title') } : {}) }) }, c.token) },
+  { id: 'figma.post_comment', connectorId: 'figma', name: 'Post comment', description: 'Post a Figma file comment (file_comments:write). Write/message — needs approval.', write: true, params: [{ name: 'fileKey', type: 'string', required: true, description: 'File key' }, { name: 'message', type: 'string', required: true, description: 'Comment text' }], run: (c, a) => providerHttp(`https://api.figma.com/v1/files/${encodeURIComponent(ts(a, 'fileKey'))}/comments`, { method: 'POST', headers: { ...(c.kind === 'oauth' ? bearer(c.token) : { 'x-figma-token': c.token }), 'content-type': 'application/json' }, body: JSON.stringify({ message: ts(a, 'message') }) }, c.token) },
+  { id: 'github.create_comment', connectorId: 'github', name: 'Comment on issue/PR', description: 'Comment on a GitHub issue or PR. Write/code — needs approval; needs repo scope.', write: true, params: [{ name: 'repo', type: 'string', required: true, description: 'owner/repo' }, { name: 'number', type: 'string', required: true, description: 'Issue/PR number' }, { name: 'body', type: 'string', required: true, description: 'Comment body' }], run: (c, a) => { if (!/^[\w.-]+\/[\w.-]+$/.test(ts(a, 'repo')) || !/^\d+$/.test(ts(a, 'number'))) throw new Error('repo must be owner/repo and number numeric.'); return providerHttp(`https://api.github.com/repos/${ts(a, 'repo')}/issues/${ts(a, 'number')}/comments`, { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json', accept: 'application/vnd.github+json' }), body: JSON.stringify({ body: ts(a, 'body') }) }, c.token); } },
+  { id: 'github.create_pull_request', connectorId: 'github', name: 'Create pull request', description: 'Open a GitHub pull request. Write/code — needs approval; needs repo scope.', write: true, params: [{ name: 'repo', type: 'string', required: true, description: 'owner/repo' }, { name: 'title', type: 'string', required: true, description: 'PR title' }, { name: 'head', type: 'string', required: true, description: 'Head branch' }, { name: 'base', type: 'string', required: true, description: 'Base branch' }, { name: 'body', type: 'string', description: 'PR body' }], run: (c, a) => { if (!/^[\w.-]+\/[\w.-]+$/.test(ts(a, 'repo'))) throw new Error('repo must look like owner/repo.'); return providerHttp(`https://api.github.com/repos/${ts(a, 'repo')}/pulls`, { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json', accept: 'application/vnd.github+json' }), body: JSON.stringify({ title: ts(a, 'title'), head: ts(a, 'head'), base: ts(a, 'base'), body: ts(a, 'body') }) }, c.token); } },
+  { id: 'vercel.create_deployment', connectorId: 'vercel', name: 'Create deployment', description: 'Trigger a Vercel deployment from a connected Git repo. Write/deploy — needs approval.', write: true, params: [{ name: 'name', type: 'string', required: true, description: 'Project name' }, { name: 'repoId', type: 'string', required: true, description: 'Git repo id (numeric for GitHub)' }, { name: 'ref', type: 'string', description: 'Git ref/branch (default main)' }, { name: 'target', type: 'string', description: 'production or preview (default production)' }], run: (c, a) => providerHttp('https://api.vercel.com/v13/deployments', { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json' }), body: JSON.stringify({ name: ts(a, 'name'), target: ts(a, 'target') === 'preview' ? undefined : 'production', gitSource: { type: 'github', repoId: /^\d+$/.test(ts(a, 'repoId')) ? Number(ts(a, 'repoId')) : ts(a, 'repoId'), ref: ts(a, 'ref') || 'main' } }) }, c.token) },
+  { id: 'shopify.create_product', connectorId: 'shopify', name: 'Create product', description: 'Create a Shopify product (draft). Write — needs approval; needs write_products scope.', write: true, params: [{ name: 'title', type: 'string', required: true, description: 'Product title' }, { name: 'bodyHtml', type: 'string', description: 'Description HTML' }, { name: 'price', type: 'string', description: 'Variant price, e.g. 19.99' }], run: (c, a) => { const shop = normalizeShop(c.meta?.shop); if (!/^[a-z0-9][a-z0-9-]*$/.test(shop)) throw new Error('Connected Shopify grant has no valid shop.'); return providerHttp(`https://${shop}.myshopify.com/admin/api/2024-10/products.json`, { method: 'POST', headers: { 'x-shopify-access-token': c.token, 'content-type': 'application/json' }, body: JSON.stringify({ product: { title: ts(a, 'title'), body_html: ts(a, 'bodyHtml'), status: 'draft', ...(ts(a, 'price') ? { variants: [{ price: ts(a, 'price') }] } : {}) } }) }, c.token); } },
+  { id: 'stripe.create_customer', connectorId: 'stripe', name: 'Create customer', description: 'Create a Stripe customer. Write — needs approval.', write: true, params: [{ name: 'email', type: 'string', required: true, description: 'Customer email' }, { name: 'name', type: 'string', description: 'Customer name' }], run: (c, a) => providerHttp('https://api.stripe.com/v1/customers', { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/x-www-form-urlencoded' }), body: new URLSearchParams({ email: ts(a, 'email'), name: ts(a, 'name') }) }, c.token) },
+  { id: 'stripe.create_invoice', connectorId: 'stripe', name: 'Create draft invoice', description: 'Create a draft Stripe invoice for a customer (not sent, not charged). Write — needs approval.', write: true, params: [{ name: 'customerId', type: 'string', required: true, description: 'Customer id cus_...' }, { name: 'description', type: 'string', description: 'Invoice description' }], run: (c, a) => providerHttp('https://api.stripe.com/v1/invoices', { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/x-www-form-urlencoded' }), body: new URLSearchParams({ customer: ts(a, 'customerId'), description: ts(a, 'description'), collection_method: 'send_invoice', days_until_due: '30' }) }, c.token) },
+  { id: 'square.create_customer', connectorId: 'square', name: 'Create customer', description: 'Create a Square customer (CUSTOMERS_WRITE). Write — needs approval.', write: true, params: [{ name: 'givenName', type: 'string', required: true, description: 'First name' }, { name: 'email', type: 'string', description: 'Email' }], run: (c, a) => providerHttp('https://connect.squareup.com/v2/customers', { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json', 'square-version': '2024-10-17' }), body: JSON.stringify({ given_name: ts(a, 'givenName'), email_address: ts(a, 'email') || undefined, idempotency_key: crypto.randomUUID() }) }, c.token) },
+  { id: 'supabase.create_project', connectorId: 'supabase', name: 'Create project', description: 'Create a Supabase project via management API (may incur cost). Write/deploy — needs approval.', write: true, params: [{ name: 'name', type: 'string', required: true, description: 'Project name' }, { name: 'organizationId', type: 'string', required: true, description: 'Organization id' }, { name: 'region', type: 'string', description: 'Region (default us-east-1)' }, { name: 'dbPassword', type: 'string', required: true, description: 'Database password chosen by owner (never logged/echoed)' }], run: (c, a) => providerHttp('https://api.supabase.com/v1/projects', { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json' }), body: JSON.stringify({ name: ts(a, 'name'), organization_id: ts(a, 'organizationId'), region: ts(a, 'region') || 'us-east-1', db_pass: ts(a, 'dbPassword') }) }, c.token) },
+  { id: 'slack.create_channel', connectorId: 'slack', name: 'Create channel', description: 'Create a Slack channel (channels:manage). Write — needs approval.', write: true, params: [{ name: 'name', type: 'string', required: true, description: 'Channel name' }, { name: 'isPrivate', type: 'string', description: 'true for private' }], run: (c, a) => providerHttp('https://slack.com/api/conversations.create', { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json' }), body: JSON.stringify({ name: ts(a, 'name'), is_private: ts(a, 'isPrivate') === 'true' }) }, c.token) },
+  { id: 'dropbox.create_folder', connectorId: 'dropbox', name: 'Create folder', description: 'Create a Dropbox folder (files.metadata.write). Write — needs approval.', write: true, params: [{ name: 'path', type: 'string', required: true, description: 'Path, e.g. /Anthony ASI' }], run: (c, a) => providerHttp('https://api.dropboxapi.com/2/files/create_folder_v2', { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json' }), body: JSON.stringify({ path: ts(a, 'path'), autorename: false }) }, c.token) },
+  { id: 'dropbox.create_shared_link', connectorId: 'dropbox', name: 'Create shared link', description: 'Create a Dropbox shared link (sharing.write). Write/share — needs approval.', write: true, params: [{ name: 'path', type: 'string', required: true, description: 'File/folder path' }], run: (c, a) => providerHttp('https://api.dropboxapi.com/2/sharing/create_shared_link_with_settings', { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json' }), body: JSON.stringify({ path: ts(a, 'path') }) }, c.token) },
+  { id: 'linear.create_issue', connectorId: 'linear', name: 'Create issue', description: 'Create a Linear issue (write scope). Write/task — needs approval.', write: true, params: [{ name: 'teamId', type: 'string', required: true, description: 'Team id' }, { name: 'title', type: 'string', required: true, description: 'Issue title' }, { name: 'description', type: 'string', description: 'Description' }], run: async (c, a) => { const d = await providerHttp('https://api.linear.app/graphql', { method: 'POST', headers: { authorization: c.kind === 'oauth' || !c.token.startsWith('lin_api_') ? `Bearer ${c.token}` : c.token, 'content-type': 'application/json' }, body: JSON.stringify({ query: 'mutation($input:IssueCreateInput!){ issueCreate(input:$input){ success issue{ identifier title url } } }', variables: { input: { teamId: ts(a, 'teamId'), title: ts(a, 'title'), description: ts(a, 'description') } } }) }, c.token); if (d.errors?.length) throw new Error(`Linear: ${d.errors[0]?.message || 'GraphQL error'}`); return d.data?.issueCreate; } },
+  { id: 'asana.create_task', connectorId: 'asana', name: 'Create task', description: 'Create an Asana task. Write/task — needs approval.', write: true, params: [{ name: 'name', type: 'string', required: true, description: 'Task name' }, { name: 'workspaceId', type: 'string', required: true, description: 'Workspace gid' }, { name: 'notes', type: 'string', description: 'Notes' }], run: (c, a) => providerHttp('https://app.asana.com/api/1.0/tasks', { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json' }), body: JSON.stringify({ data: { name: ts(a, 'name'), workspace: ts(a, 'workspaceId'), notes: ts(a, 'notes') } }) }, c.token) },
+  { id: 'todoist.create_task', connectorId: 'todoist', name: 'Create task', description: 'Create a Todoist task (data:read_write). Write/task — needs approval.', write: true, params: [{ name: 'content', type: 'string', required: true, description: 'Task content' }, { name: 'projectId', type: 'string', description: 'Project id' }, { name: 'dueString', type: 'string', description: 'Due, e.g. tomorrow' }], run: (c, a) => providerHttp('https://api.todoist.com/rest/v2/tasks', { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json' }), body: JSON.stringify({ content: ts(a, 'content'), ...(ts(a, 'projectId') ? { project_id: ts(a, 'projectId') } : {}), ...(ts(a, 'dueString') ? { due_string: ts(a, 'dueString') } : {}) }) }, c.token) },
+  { id: 'hubspot.create_contact', connectorId: 'hubspot', name: 'Create contact', description: 'Create a HubSpot contact (crm.objects.contacts.write). Write — needs approval.', write: true, params: [{ name: 'email', type: 'string', required: true, description: 'Email' }, { name: 'firstName', type: 'string', description: 'First name' }, { name: 'lastName', type: 'string', description: 'Last name' }], run: (c, a) => providerHttp('https://api.hubapi.com/crm/v3/objects/contacts', { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json' }), body: JSON.stringify({ properties: { email: ts(a, 'email'), firstname: ts(a, 'firstName'), lastname: ts(a, 'lastName') } }) }, c.token) },
+  { id: 'box.create_folder', connectorId: 'box', name: 'Create folder', description: 'Create a Box folder (root_readwrite). Write — needs approval.', write: true, params: [{ name: 'name', type: 'string', required: true, description: 'Folder name' }, { name: 'parentId', type: 'string', description: 'Parent folder id (default 0=root)' }], run: (c, a) => providerHttp('https://api.box.com/2.0/folders', { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json' }), body: JSON.stringify({ name: ts(a, 'name'), parent: { id: ts(a, 'parentId') || '0' } }) }, c.token) },
+  { id: 'atlassian.create_issue', connectorId: 'atlassian', name: 'Create Jira issue', description: 'Create a Jira issue (write:jira-work). Write/task — needs approval.', write: true, params: [{ name: 'cloudId', type: 'string', required: true, description: 'Atlassian cloud/site id' }, { name: 'projectKey', type: 'string', required: true, description: 'Project key, e.g. ANT' }, { name: 'summary', type: 'string', required: true, description: 'Issue summary' }, { name: 'issueType', type: 'string', description: 'Issue type (default Task)' }], run: (c, a) => providerHttp(`https://api.atlassian.com/ex/jira/${encodeURIComponent(ts(a, 'cloudId'))}/rest/api/3/issue`, { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json' }), body: JSON.stringify({ fields: { project: { key: ts(a, 'projectKey') }, summary: ts(a, 'summary'), issuetype: { name: ts(a, 'issueType') || 'Task' } } }) }, c.token) },
+  { id: 'zoom.create_meeting', connectorId: 'zoom', name: 'Create meeting', description: 'Create a Zoom meeting (app capability scope). Write — needs approval.', write: true, params: [{ name: 'topic', type: 'string', required: true, description: 'Meeting topic' }, { name: 'startTime', type: 'string', description: 'Start ISO datetime' }, { name: 'durationMinutes', type: 'string', description: 'Duration minutes (default 30)' }], run: (c, a) => providerHttp('https://api.zoom.us/v2/users/me/meetings', { method: 'POST', headers: bearer(c.token, { 'content-type': 'application/json' }), body: JSON.stringify({ topic: ts(a, 'topic'), type: ts(a, 'startTime') ? 2 : 1, start_time: ts(a, 'startTime') || undefined, duration: Number(ts(a, 'durationMinutes')) || 30 }) }, c.token) },
+  { id: 'twilio.send_sms', connectorId: 'twilio', name: 'Send SMS', description: 'Send an SMS via Twilio (per-message cost). Write/message — needs approval.', write: true, params: [{ name: 'from', type: 'string', required: true, description: 'From number (Twilio number, E.164)' }, { name: 'to', type: 'string', required: true, description: 'To number (E.164)' }, { name: 'body', type: 'string', required: true, description: 'Message text' }], run: (c, a) => providerHttp(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(c.meta?.accountSid || '')}/Messages.json`, { method: 'POST', headers: { authorization: `Basic ${Buffer.from(`${c.meta?.accountSid}:${c.token}`).toString('base64')}`, 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ From: ts(a, 'from'), To: ts(a, 'to'), Body: ts(a, 'body') }) }, c.token) },
   { id: 'obscura.status', connectorId: 'obscura', name: 'Browser engine status', description: 'Obscura team-host wiring status (authorized/public only).', params: [], run: async (c) => ({ engine: 'obscura-team-host', endpointConfigured: Boolean(c.token), mode: 'authorized/public only', stealth: false, robots: 'obeyed' }) },
 ];
 const TOOL_ALIASES = { 'github.list_repos': 'github.repos', 'google-calendar.list_events': 'calendar.list', 'google-drive.search': 'drive.search', 'google-docs.get': 'docs.get', 'slack.list_channels': 'slack.channels', 'slack.post_message': 'slack.post', 'stripe.list_customers': 'stripe.customers', 'vercel.list_projects': 'vercel.projects', 'supabase.list_projects': 'supabase.projects', 'linear.list_issues': 'linear.issues', 'dropbox.list_files': 'dropbox.files', 'square.list_locations': 'square.locations' };
@@ -773,7 +819,9 @@ async function handleConnectors(req, res, r) {
     if (!tool) return res.status(400).json({ ok: false, error: `Unknown tool ${body.tool || ''}.` });
     if (!tool.write) return res.status(400).json({ ok: false, error: `${tool.id} is a read tool; no approval token needed.` });
     const args = body.args && typeof body.args === 'object' && !Array.isArray(body.args) ? body.args : {};
-    const token = mintApprovalToken(approvalSubject(req, tool.connectorId), tool.id, args);
+    const subject = approvalSubject(req, tool.connectorId);
+    if (subject === 'anon') return res.status(401).json({ ok: false, needsApproval: true, executed: false, status: 'auth_required', error: 'Approval requires owner/auth: send header x-asi-owner-key matching ASI_CONNECTORS_OWNER_KEY, or approve from the ASI browser session that holds the connected vault grant. Anonymous approval tokens are not minted.' });
+    const token = mintApprovalToken(subject, tool.id, args);
     if (!token) return res.status(501).json({ ok: false, status: 'blocked', error: 'Approval signing needs a vault secret: seat CONNECTORS_VAULT_SECRET in the ASI deployment env.' });
     return res.status(200).json({ ok: true, approvalToken: token, expiresInSec: 600, summary: { tool: tool.id, args } });
   }
@@ -786,7 +834,7 @@ async function handleConnectors(req, res, r) {
     for (const p of tool.params) if (p.required && !String(args[p.name] ?? '').trim()) return res.status(400).json({ ok: false, error: `Missing required parameter: ${p.name}.` });
     // Client-asserted approved:true is deliberately ignored.
     if (tool.write && !verifyApprovalToken(body.approvalToken, approvalSubject(req, tool.connectorId), tool.id, args)) {
-      return res.status(409).json({ ok: false, needsApproval: true, error: `${tool.id} is a write action. Show the exact tool + args to the user, then POST /api/connectors/tools/approve and re-call with the server-minted approvalToken.`, summary: { tool: tool.id, args } });
+      return res.status(409).json({ ok: false, needsApproval: true, executed: false, status: 'approval_required', error: `${tool.id} is a write action. Show the exact tool + args to the user, then POST /api/connectors/tools/approve and re-call with the server-minted approvalToken.`, summary: { tool: tool.id, args } });
     }
     const cred = await getCredential(req, res, tool.connectorId);
     if (!cred || cred.envBlocked) {
@@ -1008,8 +1056,10 @@ async function handleMuseBridge(req, res, r) {
 // ---- end ASI independent connector layer ----
 
 
-// ---- Public MCP connector (stateless Streamable HTTP, read-only, no auth) ----
-// Tools never write, buy, send, or change account state. ask_anthony_asi
+// ---- MCP connector (stateless Streamable HTTP, full-scope gated) ----
+// 7 public tools are no-auth read-only. Connector + generic write tools
+// (ASI-FULLSCOPE-MCP-1, below) are approval-gated at executed:false and
+// need owner/auth credentials to execute. ask_anthony_asi
 // uses only the free/keyless provider chain below (no API keys seated here),
 // and public_url_summary reuses the guarded reader above (public http(s),
 // SSRF hostname checks, robots.txt obeyed).
@@ -1029,7 +1079,7 @@ const mcpRate = new Map();
 function mcpCors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Accept, MCP-Protocol-Version, Mcp-Session-Id, Authorization');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Accept, MCP-Protocol-Version, Mcp-Session-Id, Authorization, X-ASI-Owner-Key');
   res.setHeader('Access-Control-Expose-Headers', 'MCP-Protocol-Version, Mcp-Session-Id');
   res.setHeader('Access-Control-Max-Age', '86400');
 }
@@ -1159,6 +1209,137 @@ const MCP_TOOLS = [
   },
 ];
 
+// ---- Full-scope MCP surface (ASI-FULLSCOPE-MCP-1) ----
+// Anthony's direction: full scope on every API/connector, not 7 read-only.
+// The 7 public tools above stay no-auth. Everything below is gated:
+//  * connector account reads/writes need a real credential — the caller's
+//    encrypted vault grant (ASI browser session) or the owner env credential
+//    plus header x-asi-owner-key (or Authorization: Bearer <owner key>).
+//    Unauthenticated calls never execute and never see account data.
+//  * every write/task/message/share/browser/code/deploy action is held at
+//    status:'approval_required', executed:false until an owner/auth
+//    approval token (approve_action, bound to tool+args, 10-min, single
+//    use) is presented on a re-call. Client-asserted approved:true and
+//    anonymous approval minting are refused. No secrets are accepted in
+//    tool arguments except a provider field that requires one (e.g. a
+//    new database password), which is never echoed back in summaries.
+const MCP_GENERIC_TOOLS = [
+  { name: 'list_connectors', title: 'List connectors + full OAuth scopes', description: 'List every Anthony ASI connector with its full official OAuth scopes (or API-key scope note), auth types, redirect URI, and tool ids. Account status/labels are disclosed only to owner/auth callers.', inputSchema: { type: 'object', properties: {}, additionalProperties: false }, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
+  { name: 'list_connector_tools', title: 'List connector tools', description: 'List every connector tool (read + write) with connector, write flag, and parameters. Writes are approval-gated and held at executed:false until approved.', inputSchema: { type: 'object', properties: { connectorId: { type: 'string', description: 'Optional connector id filter, e.g. gmail' } }, additionalProperties: false }, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
+  { name: 'create_task', title: 'Create task (approval-gated)', description: 'Create a task. Optionally route to a connector write tool via toolId (e.g. todoist.create_task, asana.create_task, linear.create_issue, tasks.create) with args. Without an approvalToken this returns approval_required with executed:false and creates nothing.', inputSchema: { type: 'object', properties: { title: { type: 'string', maxLength: 500 }, details: { type: 'string', maxLength: 4000 }, toolId: { type: 'string', description: 'Connector tool id to execute after approval' }, args: { type: 'object', description: 'Arguments for toolId' }, approvalToken: { type: 'string', description: 'Owner/auth approval token from approve_action' } }, required: ['title'], additionalProperties: false }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } },
+  { name: 'send_message', title: 'Send message (approval-gated)', description: 'Send a message/email/post/SMS. Route via toolId (e.g. gmail.send, outlook.send, slack.post, messenger.send, facebook.page_post, threads.post, instagram.publish, twilio.send_sms) with args. Without an approvalToken: approval_required, executed:false, nothing sent.', inputSchema: { type: 'object', properties: { recipient: { type: 'string', maxLength: 500 }, subject: { type: 'string', maxLength: 500 }, body: { type: 'string', maxLength: 8000 }, toolId: { type: 'string' }, args: { type: 'object' }, approvalToken: { type: 'string' } }, required: ['body'], additionalProperties: false }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } },
+  { name: 'share_item', title: 'Share item (approval-gated)', description: 'Share a file/item. Route via toolId (e.g. drive.share, dropbox.create_shared_link) with args. Without an approvalToken: approval_required, executed:false, nothing shared. Muse Network shares stay pending while Muse review is pending.', inputSchema: { type: 'object', properties: { item: { type: 'string', maxLength: 1000 }, recipient: { type: 'string', maxLength: 500 }, toolId: { type: 'string' }, args: { type: 'object' }, approvalToken: { type: 'string' } }, required: ['item'], additionalProperties: false }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } },
+  { name: 'browser_action', title: 'Browser action (approval-gated)', description: 'Browser action: navigate/extract (public pages, robots obeyed) or click/fill/submit/scroll (needs a paired browser extension; never faked). Every action is approval-gated: without an approvalToken it returns approval_required with executed:false.', inputSchema: { type: 'object', properties: { action: { type: 'string', enum: ['navigate', 'extract', 'click', 'fill', 'submit', 'scroll'] }, url: { type: 'string', maxLength: 2000 }, selector: { type: 'string', maxLength: 500 }, value: { type: 'string', maxLength: 2000 }, approvalToken: { type: 'string' } }, required: ['action'], additionalProperties: false }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } },
+  { name: 'code_action', title: 'Code action (approval-gated)', description: 'Code/repo action. Route via toolId (e.g. github.create_issue, github.create_comment, github.create_pull_request) with args. Without an approvalToken: approval_required, executed:false, nothing changed.', inputSchema: { type: 'object', properties: { action: { type: 'string', maxLength: 200 }, repo: { type: 'string', maxLength: 200 }, details: { type: 'string', maxLength: 8000 }, toolId: { type: 'string' }, args: { type: 'object' }, approvalToken: { type: 'string' } }, required: ['action'], additionalProperties: false }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } },
+  { name: 'deploy_action', title: 'Deploy action (approval-gated)', description: 'Deploy action. Route via toolId (e.g. vercel.create_deployment, supabase.create_project) with args. Without an approvalToken: approval_required, executed:false, nothing deployed.', inputSchema: { type: 'object', properties: { action: { type: 'string', maxLength: 200 }, target: { type: 'string', maxLength: 500 }, toolId: { type: 'string' }, args: { type: 'object' }, approvalToken: { type: 'string' } }, required: ['action'], additionalProperties: false }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } },
+  { name: 'approve_action', title: 'Approve action (owner/auth only)', description: 'Owner/auth only: mint a single-use approval token bound to the exact tool + args after the owner reviews the approval_required summary. Requires header x-asi-owner-key (or Authorization: Bearer <owner key>) or the ASI vault session for that connector. Unauthenticated calls mint nothing and return auth_required with executed:false.', inputSchema: { type: 'object', properties: { tool: { type: 'string', description: 'Tool id/name from the approval_required summary, e.g. gmail.send or send_message' }, args: { type: 'object', description: 'Exact arguments from the summary (without approvalToken)' }, connectorId: { type: 'string', description: 'Connector id when approving with a vault session' } }, required: ['tool'], additionalProperties: false }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } },
+  { name: 'deny_action', title: 'Deny pending action (owner/auth only)', description: 'Owner/auth only: deny a pending action by pendingId. Nothing executes. Unauthenticated calls return auth_required with executed:false.', inputSchema: { type: 'object', properties: { pendingId: { type: 'string' } }, required: ['pendingId'], additionalProperties: false }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
+  { name: 'get_pending_action', title: 'Get pending action', description: 'Read a pending approval-gated action summary by pendingId (per-instance, durable:false).', inputSchema: { type: 'object', properties: { pendingId: { type: 'string' } }, required: ['pendingId'], additionalProperties: false }, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
+];
+const mcpConnectorToolName = (t) => `connector_${t.id.replace(/[^a-zA-Z0-9]+/g, '_')}`;
+const MCP_CONNECTOR_TOOLS = CONNECTOR_TOOLS.map((t) => ({
+  name: mcpConnectorToolName(t),
+  title: `${CATALOG_BY_ID[t.connectorId]?.name || t.connectorId}: ${t.name}`,
+  description: `${t.description} Connector tool id: ${t.id}.${t.write ? ' Approval-gated write: without an approvalToken this returns approval_required with executed:false; execution also needs owner/auth credential (vault grant or owner key header).' : ' Account read: needs owner/auth credential (vault grant or owner key header); unauthenticated calls return auth_required and no account data.'}`,
+  inputSchema: {
+    type: 'object',
+    properties: {
+      ...Object.fromEntries(t.params.map((prm) => [prm.name, { type: 'string', description: prm.description || prm.name }])),
+      ...(t.write ? { approvalToken: { type: 'string', description: 'Owner/auth approval token from approve_action, bound to this tool + exact args' } } : {}),
+    },
+    required: t.params.filter((prm) => prm.required).map((prm) => prm.name),
+    additionalProperties: false,
+  },
+  annotations: { readOnlyHint: !t.write, destructiveHint: false, idempotentHint: !t.write, openWorldHint: true },
+}));
+const MCP_ALL_TOOLS = [...MCP_TOOLS, ...MCP_GENERIC_TOOLS, ...MCP_CONNECTOR_TOOLS];
+const mcpPending = new Map(); // pendingId -> summary (per-instance, durable:false)
+const MCP_SECRET_ARG = /pass|secret|token|key|credential/i;
+function mcpSafeSummary(toolId, args) {
+  const safe = {};
+  for (const [k, v] of Object.entries(args || {})) {
+    if (k === 'approvalToken') continue;
+    safe[k] = MCP_SECRET_ARG.test(k) ? '[redacted]' : (typeof v === 'string' ? v.slice(0, 200) : v && typeof v === 'object' ? '[object]' : v);
+  }
+  return { tool: toolId, args: safe };
+}
+function mcpGate(status, toolId, args, note, extra = {}) {
+  const pendingId = extra.pendingId || crypto.randomBytes(12).toString('base64url');
+  const summary = mcpSafeSummary(toolId, args);
+  if (status === 'approval_required') {
+    mcpPending.set(pendingId, { pendingId, status: 'pending', executed: false, summary, createdAt: new Date().toISOString(), durable: false });
+    if (mcpPending.size > 1000) mcpPending.delete(mcpPending.keys().next().value);
+  }
+  const out = { status, executed: false, needsApproval: status === 'approval_required', authRequired: status === 'auth_required', pendingId: status === 'approval_required' ? pendingId : undefined, summary, note, approval: status === 'approval_required' ? { how: 'Owner reviews this exact summary, then calls approve_action {tool, args} with header x-asi-owner-key (or Authorization: Bearer <owner key>) or from the ASI vault session, then re-calls this tool with the returned approvalToken plus the credential. Approval tokens are single-use, bound to tool+args, and expire in 10 minutes.', tool: toolId } : undefined, ...extra, executed: false };
+  return mcpText(`${status.toUpperCase()}: ${toolId} was NOT executed (executed:false). ${note}\nSummary: ${JSON.stringify(summary)}`, out);
+}
+function mcpSubject(req, connectorId) {
+  if (ownerKeyOk(req)) return 'env-owner';
+  if (connectorId && readVaultEntry(req, connectorId)?.payload) return approvalSubject(req, connectorId);
+  return 'anon';
+}
+async function mcpRunConnectorTool(req, tool, rawArgs) {
+  const args = { ...(rawArgs || {}) };
+  const approvalToken = typeof args.approvalToken === 'string' ? args.approvalToken : '';
+  delete args.approvalToken;
+  for (const prm of tool.params) if (prm.required && !String(args[prm.name] ?? '').trim()) throw mcpInvalid(`${prm.name} is required`);
+  if (tool.write && !approvalToken) {
+    return mcpGate('approval_required', tool.id, args, `${tool.id} is a write action on ${tool.connectorId}. Show the exact summary to the owner for approval; nothing was sent, created, shared, or changed.`);
+  }
+  const cred = await getCredential(req, null, tool.connectorId);
+  if (!cred || cred.envBlocked) {
+    return mcpGate('auth_required', tool.id, args, cred?.envBlocked || `${tool.connectorId} is not connected for this caller. Connect it in Anthony ASI (OAuth full-scope grant or paste token) or send the owner key header for owner env credentials. No account data was read and nothing was executed.`);
+  }
+  if (tool.write) {
+    const subject = mcpSubject(req, tool.connectorId);
+    if (subject === 'anon' || !verifyApprovalToken(approvalToken, subject, tool.id, args)) {
+      return mcpGate('approval_required', tool.id, args, 'Approval token missing, expired, already used, or not bound to this owner/auth subject + tool + exact args. Nothing was executed.');
+    }
+  }
+  try {
+    const result = await tool.run(cred, args);
+    const capped = JSON.stringify(result ?? null).slice(0, 8000);
+    return mcpText(`${tool.id} executed:true\n${capped}`, { status: 'executed', executed: true, tool: tool.id, result: JSON.parse(capped.length < JSON.stringify(result ?? null).length ? JSON.stringify({ truncated: capped }) : capped) });
+  } catch (e) {
+    return { ...mcpText(`${tool.id} failed after approval (executed:false): ${e.message || 'Tool failed.'}`, { status: 'failed', executed: false, tool: tool.id, error: e.message || 'Tool failed.' }), isError: true };
+  }
+}
+async function mcpGenericAction(req, name, a) {
+  const args = { ...a };
+  const approvalToken = typeof args.approvalToken === 'string' ? args.approvalToken : '';
+  delete args.approvalToken;
+  const toolId = typeof args.toolId === 'string' ? args.toolId.trim() : '';
+  if (toolId) {
+    const tool = findTool(toolId);
+    if (!tool) throw mcpInvalid(`Unknown toolId: ${toolId.slice(0, 100)} (see list_connector_tools)`);
+    const nested = args.args && typeof args.args === 'object' && !Array.isArray(args.args) ? args.args : {};
+    return mcpRunConnectorTool(req, tool, { ...nested, ...(approvalToken ? { approvalToken } : {}) });
+  }
+  if (name === 'browser_action' && approvalToken && (args.action === 'navigate' || args.action === 'extract')) {
+    const subject = mcpSubject(req, null);
+    if (subject === 'anon' || !verifyApprovalToken(approvalToken, subject, name, args)) {
+      return mcpGate('approval_required', name, args, 'Browser action needs a valid owner/auth approval token bound to these exact args. Nothing was executed.');
+    }
+    const url = mcpStr(args.url, 'url', 2000, true);
+    const page = (await obscuraBrowse(url).catch(() => null)) || (await readPage(url).catch(() => null));
+    if (!page || page.error || !page.text) return { ...mcpText(`browser_action ${args.action} approved but the public page could not be read (executed:false).`, { status: 'failed', executed: false, tool: name }), isError: true };
+    return mcpText(`${page.title || page.url}\n${page.url}\n\n${page.text.slice(0, 6000)}`, { status: 'executed', executed: true, tool: name, action: args.action, url: page.url, title: page.title || '', via: page.via || 'stripped-reader' });
+  }
+  if (!approvalToken) {
+    return mcpGate('approval_required', name, args, `${name} is approval-gated. Nothing was created, sent, shared, browsed, changed, or deployed. Route it with toolId + args (see list_connector_tools) so approval can execute a real connector tool.`);
+  }
+  const subject = mcpSubject(req, null);
+  if (subject === 'anon' || !verifyApprovalToken(approvalToken, subject, name, args)) {
+    return mcpGate('approval_required', name, args, 'Approval token missing, expired, already used, or not bound to this owner/auth subject + tool + exact args. Nothing was executed.');
+  }
+  const why = name === 'share_item' || name === 'create_task'
+    ? 'Approved, but no connector toolId was routed and Muse Network is still REVIEW PENDING (submitted Dec 24, 2026), so nothing was shared or created in Muse.'
+    : name === 'browser_action'
+      ? 'Approved, but click/fill/submit/scroll needs a paired browser extension session, which is not seated for this MCP call. Nothing was clicked, filled, or submitted; this is not faked.'
+      : 'Approved, but no connector toolId was routed (e.g. github.* for code_action, vercel.create_deployment for deploy_action), so there is no executor to run. Nothing was changed or deployed.';
+  return mcpText(`APPROVED_NOT_EXECUTED: ${name} executed:false. ${why}`, { status: 'approved_not_executed', executed: false, tool: name, summary: mcpSafeSummary(name, args), note: why });
+}
+
 function mcpAppInfo() {
   return {
     name: 'Anthony ASI',
@@ -1177,7 +1358,10 @@ function mcpAppInfo() {
       transport: 'streamable-http',
       auth: 'none',
       readOnly: true,
-      tools: MCP_TOOLS.map((t) => t.name),
+      tools: MCP_ALL_TOOLS.map((t) => t.name),
+      publicTools: MCP_TOOLS.map((t) => t.name),
+      gatedTools: MCP_ALL_TOOLS.length - MCP_TOOLS.length,
+      writePolicy: 'approval-gated: writes return approval_required with executed:false until owner/auth approval token + credential',
     },
   };
 }
@@ -1355,12 +1539,12 @@ async function mcpListModels() {
 }
 
 async function mcpCallTool(req, name, args) {
-  if (typeof name !== 'string' || !MCP_TOOLS.some((t) => t.name === name)) {
+  if (typeof name !== 'string' || !MCP_ALL_TOOLS.some((t) => t.name === name)) {
     throw mcpInvalid(`Unknown tool: ${typeof name === 'string' ? name.slice(0, 100) : '(missing name)'}`);
   }
   const a = args === undefined ? {} : args;
   if (!a || typeof a !== 'object' || Array.isArray(a)) throw mcpInvalid('arguments must be an object');
-  const bucket = name === 'ask_anthony_asi' ? ['ask', 10] : name === 'public_url_summary' ? ['url', 10] : ['other', 60];
+  const bucket = name === 'ask_anthony_asi' ? ['ask', 10] : name === 'public_url_summary' ? ['url', 10] : name.startsWith('connector_') || ['create_task', 'send_message', 'share_item', 'browser_action', 'code_action', 'deploy_action', 'approve_action'].includes(name) ? ['gated', 30] : ['other', 60];
   if (!mcpRateOk(req, bucket[0], bucket[1])) {
     return mcpToolError(`Rate limit reached for ${name} (${bucket[1]} per minute per IP). Please wait a minute and try again.`);
   }
@@ -1370,7 +1554,7 @@ async function mcpCallTool(req, name, args) {
     case 'app_info': {
       const info = mcpAppInfo();
       return mcpText(
-        `Anthony ASI — https://anthonyasi.com\nFree web tier: ${info.pricing.free}.\nUnlimited: ${info.pricing.unlimited}.\nPrivacy: ${info.privacy}\nTerms: ${info.terms}\nSupport: ${info.support}\nConnector: ${MCP_ENDPOINT} (docs: ${MCP_DOCS_URL}, no auth, read-only tools: ${info.connector.tools.join(', ')})`,
+        `Anthony ASI — https://anthonyasi.com\nFree web tier: ${info.pricing.free}.\nUnlimited: ${info.pricing.unlimited}.\nPrivacy: ${info.privacy}\nTerms: ${info.terms}\nSupport: ${info.support}\nConnector: ${MCP_ENDPOINT} (docs: ${MCP_DOCS_URL}; ${info.connector.publicTools.length} public no-auth tools + ${info.connector.gatedTools} full-scope connector/generic tools, writes approval-gated executed:false until owner/auth approval)`,
         info,
       );
     }
@@ -1395,7 +1579,58 @@ async function mcpCallTool(req, name, args) {
         out,
       );
     }
-    default: throw mcpInvalid(`Unknown tool: ${name}`);
+    case 'list_connectors': {
+      const owner = ownerKeyOk(req);
+      const connectors = [];
+      for (const def of CATALOG) {
+        const oauth = OAUTH_PROVIDERS[def.id];
+        const base = { id: def.id, name: def.name, category: def.category, description: def.desc || '', authTypes: [...(oauth ? ['oauth'] : []), ...(def.paste ? ['paste-token'] : []), ...(def.env?.length ? ['env'] : []), ...(def.reviewPending ? ['muse-review'] : [])], oauthScopes: oauth ? oauth.scopes : [], fullScope: true, scopeNote: oauth ? (oauth.scopes.length ? 'Full official read+write scopes requested at consent; provider review/consent governs the actual grant.' : 'Provider grants by app capabilities, not scope strings.') : 'API-key/env credential: scope is whatever the seated key carries; writes still need approval.', redirectUri: oauth ? redirectUriFor(def.id) : null, reviewPending: Boolean(def.reviewPending), tools: CONNECTOR_TOOLS.filter((t) => t.connectorId === def.id).map((t) => t.id) };
+        if (owner || readVaultEntry(req, def.id)?.payload) { const e = await catalogEntry(req, def, { live: false }); base.status = e.status; base.connected = e.connected; base.connectedVia = e.connectedVia; }
+        else base.status = 'not_disclosed_without_auth';
+        connectors.push(base);
+      }
+      const out = { app: 'Anthony ASI', marker: 'ASI-FULLSCOPE-MCP-1', total: connectors.length, connectors, writePolicy: 'approval-gated executed:false until owner/auth approval token + credential' };
+      return mcpText(`${connectors.length} connectors, full official OAuth scopes listed per connector (account status ${owner ? 'shown for owner' : 'hidden without auth'}). Writes are approval-gated.`, out);
+    }
+    case 'list_connector_tools': {
+      const filter = typeof a.connectorId === 'string' ? a.connectorId.trim() : '';
+      const tools = CONNECTOR_TOOLS.filter((t) => !filter || t.connectorId === filter).map((t) => ({ id: t.id, mcpName: mcpConnectorToolName(t), connectorId: t.connectorId, name: t.name, description: t.description, write: Boolean(t.write), approvalGated: Boolean(t.write), params: t.params }));
+      return mcpText(`${tools.length} connector tools (${tools.filter((t) => t.write).length} approval-gated writes, executed:false until approved).`, { marker: 'ASI-FULLSCOPE-MCP-1', total: tools.length, tools });
+    }
+    case 'create_task': case 'send_message': case 'share_item': case 'browser_action': case 'code_action': case 'deploy_action':
+      return mcpGenericAction(req, name, a);
+    case 'approve_action': {
+      const toolName = mcpStr(a.tool, 'tool', 200, true);
+      const tool = findTool(toolName) || CONNECTOR_TOOLS.find((t) => mcpConnectorToolName(t) === toolName);
+      const canonical = tool ? tool.id : toolName;
+      const generic = MCP_GENERIC_TOOLS.some((t) => t.name === canonical && t.annotations && !t.annotations.readOnlyHint);
+      if (!tool && !generic) throw mcpInvalid(`Unknown approvable tool: ${toolName.slice(0, 100)}`);
+      const connectorId = tool ? tool.connectorId : (typeof a.connectorId === 'string' ? a.connectorId.trim() : '');
+      const subject = mcpSubject(req, connectorId || null);
+      const args = a.args && typeof a.args === 'object' && !Array.isArray(a.args) ? a.args : {};
+      if (subject === 'anon') return mcpGate('auth_required', canonical, args, 'Approval requires owner/auth: header x-asi-owner-key matching ASI_CONNECTORS_OWNER_KEY (or Authorization: Bearer <owner key>), or the ASI vault session holding that connector grant. No approval token was minted and nothing was executed.');
+      const token = mintApprovalToken(subject, canonical, args);
+      if (!token) return mcpGate('auth_required', canonical, args, 'Approval signing needs a vault secret: seat CONNECTORS_VAULT_SECRET in the ASI deployment env. No token was minted.');
+      return mcpText(`Approved ${canonical} for this exact summary. Re-call the tool with approvalToken within 10 minutes (single use) plus the credential. Nothing has executed yet (executed:false).`, { status: 'approved', executed: false, tool: canonical, approvalToken: token, expiresInSec: 600, summary: mcpSafeSummary(canonical, args) });
+    }
+    case 'deny_action': {
+      const pendingId = mcpStr(a.pendingId, 'pendingId', 200, true);
+      if (mcpSubject(req, null) === 'anon' && !CATALOG.some((def) => readVaultEntry(req, def.id)?.payload)) return mcpGate('auth_required', 'deny_action', { pendingId }, 'Deny requires owner/auth. Nothing was executed.');
+      const item = mcpPending.get(pendingId);
+      if (item) { item.status = 'denied'; item.executed = false; }
+      return mcpText(`Denied ${pendingId}. Nothing was executed (executed:false).`, { status: 'denied', executed: false, pendingId, known: Boolean(item) });
+    }
+    case 'get_pending_action': {
+      const pendingId = mcpStr(a.pendingId, 'pendingId', 200, true);
+      const item = mcpPending.get(pendingId);
+      if (!item) return mcpText(`Unknown pending action ${pendingId} (per-instance, durable:false — it may have aged out or landed on another instance). executed:false.`, { status: 'unknown', executed: false, pendingId, durable: false });
+      return mcpText(`Pending action ${pendingId}: ${item.status}, executed:false.`, { ...item, executed: false });
+    }
+    default: {
+      const tool = CONNECTOR_TOOLS.find((t) => mcpConnectorToolName(t) === name);
+      if (tool) return mcpRunConnectorTool(req, tool, a);
+      throw mcpInvalid(`Unknown tool: ${name}`);
+    }
   }
 }
 
@@ -1403,11 +1638,16 @@ function mcpDocs() {
   return {
     name: 'Anthony ASI',
     version: '1.0.0',
-    description: 'Public, read-only MCP connector for Anthony ASI. No account or API key needed.',
+    description: 'Full-scope MCP connector for Anthony ASI: 7 public no-auth tools plus every connector tool and generic task/message/share/browser/code/deploy actions. Writes are approval-gated (executed:false until owner/auth approval) and account tools need a vault grant or owner key.',
+    marker: 'ASI-FULLSCOPE-MCP-1',
+    developer: { name: 'Anthony Maestas', company: 'Willow Rain Company LLC', email: 'willow.rain.llc@gmail.com', website: 'https://anthonyasi.com' },
     endpoint: MCP_ENDPOINT,
     aliasEndpoint: 'https://anthonyasi.com/api/mcp',
     transport: 'streamable-http',
-    auth: 'none',
+    auth: 'public tools: none; connector/generic writes: owner/auth (x-asi-owner-key header or Authorization Bearer owner key, or ASI vault grant) + approval token',
+    authHeaders: ['x-asi-owner-key: <ASI_CONNECTORS_OWNER_KEY>', 'Authorization: Bearer <ASI_CONNECTORS_OWNER_KEY>'],
+    writePolicy: { approvalGated: true, executedUntilApproved: false, approvalTool: 'approve_action', tokenTtlSec: 600, singleUse: true, boundTo: 'subject+tool+args hash', anonymousApproval: 'refused', unauthenticatedExecution: 'never' },
+    oauth: { fullScope: true, note: 'Full official read+write scopes requested per connector; see list_connectors for scopes + redirect URIs. Provider consent/review governs actual grants.', scopesByConnector: Object.fromEntries(Object.entries(OAUTH_PROVIDERS).map(([id, pr]) => [id, pr.scopes])) },
     protocolVersions: MCP_PROTOCOLS,
     docs: MCP_DOCS_URL,
     openapi: 'https://anthonyasi.com/openapi.json',
@@ -1415,13 +1655,16 @@ function mcpDocs() {
     privacy: 'https://anthonyasi.com/privacy',
     terms: 'https://anthonyasi.com/terms',
     support: 'willow.rain.llc@gmail.com',
-    rateLimits: { ask_anthony_asi: '10/minute per IP', public_url_summary: '10/minute per IP', otherTools: '60/minute per IP' },
+    rateLimits: { ask_anthony_asi: '10/minute per IP', public_url_summary: '10/minute per IP', gatedTools: '30/minute per IP', otherTools: '60/minute per IP' },
     notes: [
       'Stateless: no session id is issued; send JSON-RPC 2.0 POST requests to the endpoint.',
       'ask_anthony_asi is answered by free/keyless third-party providers; the answering provider/model is disclosed and availability varies. Do not send secrets.',
-      'All tools are read-only: nothing is written, bought, sent, or changed.',
+      'Public tools are read-only. Connector/generic writes exist but are approval-gated: first call returns approval_required with executed:false; execution needs owner/auth approval token + a real credential. Unauthenticated execution never happens.',
+      'Muse connector submitted Dec 24, 2026 is REVIEW PENDING — not approved; Muse shares/tasks stay pending.',
     ],
-    tools: MCP_TOOLS,
+    tools: MCP_ALL_TOOLS,
+    publicTools: MCP_TOOLS.map((t) => t.name),
+    connectorTools: CONNECTOR_TOOLS.map((t) => ({ id: t.id, mcpName: mcpConnectorToolName(t), connectorId: t.connectorId, write: Boolean(t.write) })),
   };
 }
 
@@ -1431,7 +1674,7 @@ function mcpOpenApi() {
     info: {
       title: 'Anthony ASI MCP Connector',
       version: '1.0.0',
-      description: 'Stateless, read-only Model Context Protocol (Streamable HTTP) endpoint for Anthony ASI. POST JSON-RPC 2.0 messages (initialize, ping, tools/list, tools/call). No authentication. See https://anthonyasi.com/connector-docs.',
+      description: 'Stateless full-scope Model Context Protocol (Streamable HTTP) endpoint for Anthony ASI. POST JSON-RPC 2.0 messages (initialize, ping, tools/list, tools/call). Public tools need no auth; connector/generic writes are approval-gated (executed:false until owner/auth approval token + credential, header x-asi-owner-key). See https://anthonyasi.com/connector-docs.',
       contact: { email: 'willow.rain.llc@gmail.com', url: 'https://anthonyasi.com' },
     },
     servers: [{ url: 'https://anthonyasi.com' }],
@@ -1445,6 +1688,7 @@ function mcpOpenApi() {
         post: {
           operationId: 'mcpJsonRpc',
           summary: 'Send one MCP JSON-RPC 2.0 message',
+          parameters: [{ name: 'x-asi-owner-key', in: 'header', required: false, description: 'Owner key for gated connector/generic tools (or Authorization: Bearer <owner key>). Never put secrets in tool arguments.', schema: { type: 'string' } }],
           requestBody: {
             required: true,
             content: {
@@ -1500,23 +1744,36 @@ function mcpOpenApi() {
 
 function mcpDocsPage() {
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const tools = MCP_TOOLS.map((t) => `<li><strong>${esc(t.name)}</strong> — ${esc(t.description)}</li>`).join('\n');
+  const tools = MCP_ALL_TOOLS.map((t) => `<li><strong>${esc(t.name)}</strong>${t.annotations?.readOnlyHint ? '' : ' (approval-gated write)'} — ${esc(t.description)}</li>`).join('\n');
+  const scopeRows = Object.entries(OAUTH_PROVIDERS).map(([id, pr]) => `<li><strong>${esc(id)}</strong>: ${pr.scopes.length ? esc(pr.scopes.join(', ')) : 'app-capability grant (set in provider app)'}<br>Redirect URI: <code>${esc(redirectUriFor(id))}</code></li>`).join('\n');
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Anthony ASI Connector Docs</title>
 <style>body{font-family:system-ui,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem;line-height:1.55}code,pre{background:#f2f2f2;border-radius:6px}code{padding:.1rem .3rem}pre{padding:1rem;overflow-x:auto}</style>
 </head><body>
 <h1>Anthony ASI Connector</h1>
-<p>Public, read-only <a href="https://modelcontextprotocol.io">Model Context Protocol</a> (MCP) connector for
-<a href="https://anthonyasi.com">Anthony ASI</a>. No account or API key needed; nothing is written, bought, sent, or changed.</p>
+<p>Full-scope <a href="https://modelcontextprotocol.io">Model Context Protocol</a> (MCP) connector for
+<a href="https://anthonyasi.com">Anthony ASI</a> by Willow Rain Company LLC (developer: Anthony Maestas,
+<a href="mailto:willow.rain.llc@gmail.com">willow.rain.llc@gmail.com</a>). The 7 public tools need no account.
+Every connector tool plus generic task/message/share/browser/code/deploy actions are also exposed, but
+<strong>writes are approval-gated</strong>: a first call returns <code>approval_required</code> with
+<code>executed:false</code> and nothing is sent, created, shared, changed, or deployed. Execution needs an
+owner/auth approval token (<code>approve_action</code>, header <code>x-asi-owner-key</code> or ASI vault session)
+plus a real connector credential. Unauthenticated execution never happens and anonymous approval is refused.
+Muse connector submitted Dec 24, 2026 is <strong>REVIEW PENDING</strong> — not approved yet.</p>
 <p><strong>Endpoint:</strong> <code>${MCP_ENDPOINT}</code> (alias <code>https://anthonyasi.com/api/mcp</code>)<br>
-<strong>Transport:</strong> Streamable HTTP, stateless JSON-RPC 2.0 &middot; <strong>Auth:</strong> none<br>
+<strong>Transport:</strong> Streamable HTTP, stateless JSON-RPC 2.0 &middot; <strong>Auth:</strong> public tools none; gated tools owner/auth (<code>x-asi-owner-key</code> header or vault grant) + approval token<br>
 <strong>Discovery:</strong> <a href="https://anthonyasi.com/.well-known/mcp.json">/.well-known/mcp.json</a> &middot;
 <strong>OpenAPI:</strong> <a href="https://anthonyasi.com/openapi.json">/openapi.json</a> &middot;
 <strong>Machine-readable docs:</strong> <a href="https://anthonyasi.com/api/connector/docs">/api/connector/docs</a></p>
 <h2>Tools</h2>
 <ul>
 ${tools}
+</ul>
+<h2>Full OAuth scopes by connector</h2>
+<p>Full official read+write scopes are requested at consent; the provider consent screen and provider app review govern what is actually granted. API-key connectors carry whatever scope the seated key has; writes still need approval.</p>
+<ul>
+${scopeRows}
 </ul>
 <h2>Try it</h2>
 <pre>curl -X POST ${MCP_ENDPOINT} \\
@@ -1527,7 +1784,8 @@ ${tools}
   -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"app_info","arguments":{}}}'</pre>
 <h2>Limits &amp; honesty notes</h2>
 <ul>
-<li>Rate limits per IP: <code>ask_anthony_asi</code> 10/min, <code>public_url_summary</code> 10/min, other tools 60/min. Request bodies are capped at about 64 KB.</li>
+<li>Rate limits per IP: <code>ask_anthony_asi</code> 10/min, <code>public_url_summary</code> 10/min, gated tools 30/min, other tools 60/min. Request bodies are capped at about 64 KB.</li>
+<li>Approval tokens are single-use, bound to subject+tool+exact args, and expire in 10 minutes. Client-asserted <code>approved:true</code> is ignored.</li>
 <li><code>ask_anthony_asi</code> is answered by free/keyless third-party model providers; the answering provider/model is disclosed in each reply and availability varies. Do not send passwords, payment details, or other secrets.</li>
 <li><code>public_url_summary</code> reads only public pages and obeys robots.txt.</li>
 <li><code>willow_quote_scope</code> returns a checklist only — no price is quoted; Anthony confirms scope and price.</li>
@@ -1557,12 +1815,12 @@ async function mcpProcess(req, msg) {
         return ok({
           protocolVersion: MCP_PROTOCOLS.includes(asked) ? asked : '2025-03-26',
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: 'Anthony ASI', version: '1.0.0' },
-          instructions: 'Public read-only Anthony ASI connector (no auth). ask_anthony_asi is answered by free/keyless third-party providers with the provider/model disclosed; do not send secrets. willow_quote_scope returns a checklist only, never a price. public_url_summary reads public pages only and obeys robots.txt.',
+          serverInfo: { name: 'Anthony ASI', version: '2.0.0' },
+          instructions: 'Full-scope Anthony ASI connector: 7 public no-auth tools plus every connector tool and generic task/message/share/browser/code/deploy actions. Writes are approval-gated — first call returns approval_required with executed:false; execution needs owner/auth approve_action token + credential (x-asi-owner-key header or ASI vault grant). Unauthenticated execution never happens. ask_anthony_asi is answered by free/keyless third-party providers with provider/model disclosed; do not send secrets. willow_quote_scope returns a checklist only, never a price. public_url_summary reads public pages only and obeys robots.txt. Muse review pending.',
         });
       }
       case 'ping': return ok({});
-      case 'tools/list': return ok({ tools: MCP_TOOLS });
+      case 'tools/list': return ok({ tools: MCP_ALL_TOOLS });
       case 'tools/call': {
         const params = msg.params;
         if (!params || typeof params !== 'object' || Array.isArray(params)) {
@@ -1598,14 +1856,17 @@ async function handleMcp(req, res, route) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return res.status(405).json({ error: 'GET only' });
     return res.status(200).json({
       name: 'Anthony ASI',
-      version: '1.0.0',
+      version: '2.0.0',
+      marker: 'ASI-FULLSCOPE-MCP-1',
+      developer: { name: 'Anthony Maestas', company: 'Willow Rain Company LLC', email: 'willow.rain.llc@gmail.com' },
       endpoint: MCP_ENDPOINT,
       transport: 'streamable-http',
-      auth: 'none',
+      auth: 'public tools none; gated writes owner/auth + approval token (executed:false until approved)',
       docs: MCP_DOCS_URL,
       privacy: 'https://anthonyasi.com/privacy',
       terms: 'https://anthonyasi.com/terms',
-      tools: MCP_TOOLS.map((t) => t.name),
+      tools: MCP_ALL_TOOLS.map((t) => t.name),
+      publicTools: MCP_TOOLS.map((t) => t.name),
     });
   }
   // route === 'connector-mcp'

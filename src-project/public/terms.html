@@ -133,13 +133,28 @@
   <h2>Contact</h2>
   <p>Questions about these terms can be sent to
   <a href="mailto:willow.rain.llc@gmail.com">willow.rain.llc@gmail.com</a>.</p>
-  <h2>Public connector (MCP) tools</h2>
-  <p>Our free public connector tools (MCP) are read-only, require no account,
-  and accept no payments. Rate limits apply and free model providers may queue
-  or be unavailable. Do not send secrets, passwords, or payment details to any
-  tool. Connector data handling is described in our Privacy Policy; contact
-  <a href="mailto:willow.rain.llc@gmail.com">willow.rain.llc@gmail.com</a> with
-  questions.</p>
+  <h2>Connector (MCP) tools — public + full-scope gated</h2>
+  <p>Our public connector tools (MCP) are read-only, require no account, and
+  accept no payments through the connector. The connector also exposes
+  full-scope connector and generic task/message/share/browser/code/deploy
+  tools. Write actions are approval-gated: they return
+  <code>approval_required</code> with <code>executed:false</code> and run
+  only after owner/auth approval plus a real connected credential (your
+  OAuth grant — full official read+write scopes are requested at the
+  provider consent screen — your pasted token, or the owner's deployment
+  credential with the owner key). Unauthenticated execution never happens,
+  anonymous approval is refused, and you are responsible for actions you
+  approve on accounts you connect, including any provider fees an approved
+  action incurs (for example SMS or cloud resources). Rate limits apply
+  and free model providers may queue or be unavailable. Do not send
+  secrets, passwords, or payment details to any tool except a field a
+  provider action itself requires. The Muse connector submitted
+  December 24, 2026 is awaiting Muse review and is not approved yet.
+  Connector data handling is described in our Privacy Policy; contact
+  Willow Rain Company LLC, Anthony Maestas,
+  <a href="mailto:willow.rain.llc@gmail.com">willow.rain.llc@gmail.com</a>
+  with questions. Developer docs:
+  <a href="https://anthonyasi.com/connector-docs">anthonyasi.com/connector-docs</a>.</p>
 </main>
 </body>
 </html>
