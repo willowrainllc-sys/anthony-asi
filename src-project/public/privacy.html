@@ -130,7 +130,7 @@
     process the content you submit to generate responses, as described above.</li>
   </ul>
 
-  <h2>Connector (MCP) tools — public + full-scope gated</h2>
+  <h2>Connector (MCP) tools — public + full-scope Allow/Deny</h2>
   <p>We offer connector tools over MCP (Model Context Protocol) that other
   assistants can call, developed by Willow Rain Company LLC (Anthony
   Maestas, <a href="mailto:willow.rain.llc@gmail.com">willow.rain.llc@gmail.com</a>).
@@ -149,13 +149,22 @@
   requested at the provider consent screen, and the provider's consent and
   app review govern what is actually granted — or a token you paste in
   Anthony ASI, stored encrypted) or the owner's deployment credential plus
-  the owner key. Every write is approval-gated: it is first held as
-  <code>approval_required</code> with <code>executed:false</code> and runs
-  only after owner/auth approval bound to that exact action. When an
-  approved action runs, the arguments you supplied (for example a message
+  the owner key. Permission is Allow or Deny only, never Ask — except
+  money/credit. An authenticated owner/vault caller runs a non-money
+  read/write in one call when a credential is seated (with none seated it
+  returns <code>permission:allow</code> and
+  <code>status:auth_required</code>/<code>backend_not_seated</code>,
+  <code>executed:false</code>); unauthenticated calls and secret entry
+  (passwords/OTP/seeds/biometrics, human-only) are denied
+  (<code>permission:deny</code>, <code>status:denied</code>). Only
+  money/credit actions (payments, charges, refunds, purchases,
+  subscriptions, checkout, trading, billing, credit) Ask: they are first
+  held as <code>approval_required</code> with <code>executed:false</code>
+  and run only after owner/auth approval bound to that exact action. When
+  an allowed or approved action runs, the arguments you supplied (for example a message
   recipient and body, a task title, or a file to share) are sent to that
   connected provider to perform it, under that provider's terms and
-  privacy policy. Pending approval summaries are held in server memory
+  privacy policy. Pending money/credit Ask summaries are held in server memory
   only (not durable) and secret-looking argument values are redacted from
   summaries. We do not receive or store your provider passwords, and raw
   connector tokens are never returned to clients.</p>
@@ -164,9 +173,8 @@
   provider/model is disclosed in the reply. Those providers process the prompt
   under their own terms and privacy policies. Do not send secrets, passwords,
   payment details, or other sensitive personal information to any connector
-  tool, except a field a provider action itself requires (for example a new
-  database password you choose), which is passed to that provider and not
-  echoed back.</p>
+  tool. Passwords/OTP/seeds/biometrics are Deny, human-only, and are
+  refused in tool arguments.</p>
   <p>The connector is hosted on Vercel. Your IP address is processed in memory
   for rate limiting and abuse prevention, and server/hosting logs may be kept
   for security and operations. We do not sell personal information received
