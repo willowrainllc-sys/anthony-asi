@@ -1130,6 +1130,68 @@ window.__asiToolRouter='ASI-TOOL-ROUTER-1';
  main{padding:16px 14px 24px}
 }
 </style>
+
+<!-- ASI-MOBILE-FIX-2: phone home was an empty chat shell (giant black void, suggestions pinned to bottom, no brand/welcome).
+     Mobile (<=1100px) empty-chat now shows a real phone-app welcome: brand in header, greeting hero, quick-action cards,
+     suggestion cards above composer. Desktop >1100px untouched. Chat/login/models/connectors/payments/ads untouched. -->
+<style>
+#mwelcome{display:none}
+@media (width<=1100px){
+ header .brand{display:block!important;min-width:0}
+ header .brand b{font-size:16px;white-space:nowrap}
+ header .brand small,#brandsub{display:none!important}
+ .getplus{padding:10px 14px;font-size:15px;white-space:nowrap}
+ #chatpanel.empty #msgs{flex:0 0 auto;padding:0}
+ body.showchat #chatpanel.empty #mwelcome{display:flex;flex-direction:column;flex:1;min-height:0;overflow-y:auto;padding:20px 20px 6px;width:100%;max-width:640px;margin:0 auto}
+ #mwelcome .morb{flex:none;width:64px;height:64px;border:1.5px solid #fff;border-radius:50%;display:grid;place-items:center;font-size:30px;font-weight:900;letter-spacing:-2px;margin:6px auto 16px;box-shadow:0 0 0 8px #0d0d0d,0 0 34px #2f9bff33}
+ #mwelcome h2{margin:0;text-align:center;font-size:30px;letter-spacing:-.02em;line-height:1.15}
+ #mwelcome .msub{color:var(--mut);text-align:center;margin:8px auto 18px;font-size:15px;max-width:420px}
+ #mwelcome .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+ #mwelcome .mcard{text-align:left;background:#141414;border:1px solid #262626;border-radius:18px;padding:16px;min-height:92px;display:flex;flex-direction:column;gap:6px}
+ #mwelcome .mcard:active{background:#1c1c1e}
+ #mwelcome .mcard .mic{font-size:22px}
+ #mwelcome .mcard b{font-size:16px;line-height:1.25}
+ #mwelcome .mcard span{color:var(--mut);font-size:13px;line-height:1.35}
+ #mwelcome .mfree{color:var(--dim);text-align:center;font-size:12.5px;margin:18px 0 4px}
+ #suggest{margin-top:0!important;padding:8px 16px 10px!important;gap:8px!important;width:100%;max-width:640px;margin-left:auto;margin-right:auto}
+ .sugrow{background:#141414;border:1px solid #262626;border-radius:14px!important;padding:13px 16px!important;font-size:16px!important;min-height:50px}
+ #composer{width:calc(100% - 24px);max-width:616px;margin-left:auto!important;margin-right:auto!important}
+}
+@media (width<=400px){
+ .getplus{padding:9px 11px;font-size:14px}
+ header .brand b{font-size:15px}
+ #mwelcome{padding:20px 16px 6px}
+ #mwelcome h2{font-size:27px}
+ #mwelcome .mcard{min-height:96px;padding:14px}
+}
+</style>
+<script>/*ASI-MOBILE-FIX-2*/
+(function(){
+ var panel=document.getElementById('chatpanel'),suggest=document.getElementById('suggest'),
+     input=document.getElementById('input');
+ if(!panel||!suggest||document.getElementById('mwelcome'))return;
+ var h=new Date().getHours();
+ var greet=h<12?'Good morning.':h<18?'Good afternoon.':'Good evening.';
+ var w=document.createElement('div');w.id='mwelcome';
+ w.innerHTML='<div class="morb">A</div><h2>'+greet+'</h2>'
+  +'<p class="msub">I\u2019m Anthony ASI \u2014 your agent, browser and tools in one black room. Ask me anything, or tap a start:</p>'
+  +'<div class="mgrid">'
+  +'<button type="button" class="mcard" data-mq="Help me "><span class="mic">\u2726</span><b>New mission</b><span>Give me a job and I\u2019ll work it</span></button>'
+  +'<button type="button" class="mcard" data-mq="Create an image of "><span class="mic">\ud83d\uddbc\ufe0f</span><b>Create image</b><span>5 free images a day</span></button>'
+  +'<button type="button" class="mcard" data-mq="Open "><span class="mic">\u25a3</span><b>Browse web</b><span>Watch my browser, take the wheel</span></button>'
+  +'<button type="button" class="mcard" data-mgo="connectors"><span class="mic">\u25a6</span><b>Connectors</b><span>Plug in your apps and tools</span></button>'
+  +'<button type="button" class="mcard" data-mgo="feed"><span class="mic">\ud83d\udcfa</span><b>Feed &amp; Live TV</b><span>Stocks, news and fresh reads</span></button>'
+  +'<button type="button" class="mcard" data-mgo="goals"><span class="mic">\u25ce</span><b>Goals</b><span>What we\u2019re getting done</span></button>'
+  +'</div><p class="mfree">Free 10 chats + 5 images a day \u00b7 Pro $10/month</p>';
+ panel.insertBefore(w,suggest);
+ w.addEventListener('click',function(e){
+  var q=e.target.closest('[data-mq]'),g=e.target.closest('[data-mgo]');
+  if(q&&input){input.value=q.dataset.mq;input.dispatchEvent(new Event('input',{bubbles:true}));input.focus()}
+  else if(g&&window.go)go(g.dataset.mgo);
+ });
+ window.__asiMobileFix2='ASI-MOBILE-FIX-2';
+})();
+</script>
 </body></html>
 
 <!-- ASI-REMOTE-DESKTOP-1 -->
