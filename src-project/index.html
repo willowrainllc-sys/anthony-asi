@@ -1085,6 +1085,51 @@ form.addEventListener('submit',e=>{
 window.__asiToolRouter='ASI-TOOL-ROUTER-1';
 })();
 </script>
+
+<!-- ASI-MOBILE-FIX-1: phones/tablets reporting up to ~1100px CSS width (desktop-site / large display-size) were getting the squeezed 3-column desktop grid. Single-column mobile layout now covers <=1100px; desktop >1100px untouched. -->
+<style>
+@media (width<=1100px){
+ #app{height:100dvh;grid-template:"top"58px"main"minmax(0,1fr)"nav"64px/1fr!important}
+ aside{display:none}
+ body.navopen aside{z-index:80;background:#000;width:min(300px,86vw);position:fixed;inset:0 auto 0 0;box-shadow:40px 0 80px #000000b3;display:flex!important}
+ header{padding:0 14px;gap:10px}
+ header .logo,header .brand,header .acct,header .avatar,header .iconbtn[aria-label=Notifications],header .iconbtn[aria-label=Web],header>span{display:none!important}
+ header .sp{display:none}
+ .hamb{background:#1c1c1e;flex:none;width:46px;height:46px;font-size:19px;display:grid!important;place-items:center;border-radius:50%}
+ .getplus{color:#5aa9ff;background:#232a33;border-radius:999px;align-items:center;gap:7px;padding:12px 20px;font-size:17px;font-weight:700;display:inline-flex}
+ .newchat{background:#1c1c1e;flex:none;width:46px;height:46px;margin-left:auto;font-size:22px}
+ main{padding:20px 16px 28px;min-width:0}
+ h1{font-size:24px}
+ .rowhead{flex-wrap:wrap;gap:10px}
+ .grid{grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr))}
+ .featgrid{grid-template-columns:1fr 1fr}
+ #chatpanel{border-left:0;display:none;min-height:0;overflow:hidden}
+ #chatpanel .chead{display:none}
+ body.showchat main{display:none}
+ body.showchat #chatpanel{grid-area:main;display:flex}
+ #bottomnav{border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);background:#000;grid-area:nav;z-index:50;flex:none;display:flex!important}
+ #bottomnav button{color:var(--mut);flex-direction:column;flex:1;justify-content:center;align-items:center;gap:2px;font-size:11px;display:flex}
+ #bottomnav button.on{color:#fff;font-weight:700}
+ #bottomnav .ic{font-size:19px}
+ .preview{min-height:220px}
+ th:nth-child(3),td:nth-child(3){display:none}
+ .caption{display:none!important}
+ #composer{background:#1c1c1e;border-radius:999px;align-items:center;margin:4px 12px 8px;padding:7px 7px 7px 16px;border:0!important}
+ #composer input{background:0 0;border:0;outline:none;padding:10px 4px;font-size:17px;min-width:0}
+ #composer input::placeholder{color:#8a8a8a}
+ #attachbtn{display:none!important}
+ #micbtn{padding:0 4px;font-size:19px!important}
+ .plus,.cicons{display:inline}
+ #msgs{padding:16px 14px}
+ .msg{border-radius:20px;font-size:16px}
+ .tvcard{flex-basis:72%}
+}
+@media (width<=560px){
+ .featgrid{grid-template-columns:1fr}
+ .getplus{padding:10px 14px;font-size:15px}
+ main{padding:16px 14px 24px}
+}
+</style>
 </body></html>
 
 <!-- ASI-REMOTE-DESKTOP-1 -->
