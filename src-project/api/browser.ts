@@ -11,7 +11,7 @@
 import chromium from "@sparticuz/chromium";
 import puppeteer from "puppeteer-core";
 // @ts-ignore plain-JS guard, unit-tested
-import guard from "./browser-guard.js";
+import guard from "./_browser-guard.js";
 export const config = { maxDuration: 60, memory: 3008 };
 
 let browser: any = null;

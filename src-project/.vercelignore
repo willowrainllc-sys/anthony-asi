@@ -6,3 +6,5 @@ api/checkout/
 api/connectors/
 api/owner/
 api/video/
+api/notify.js
+api/browser-guard.js

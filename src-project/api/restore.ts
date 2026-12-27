@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+// @ts-ignore plain-JS notify lib (merged from api/notify.js, Hobby 12-fn limit)
+import notifyLib from './_notify-lib.js';
 // Anthony ASI restored routes, consolidated into ONE serverless function
 // (Vercel Hobby 12-function limit; sibling route files are .vercelignore'd
 // and rewritten here by vercel.json).
@@ -2251,6 +2253,7 @@ async function handlePersona(req, res) {
 
 export default async function handler(req, res) {
   const r = String(reqQuery(req).r || '');
+  if (r === 'notify') return notifyLib.handle(req, res); // NOTIFY-MERGE-1 /api/notify rewrite
   if (r === 'bridge-vision' || r === 'bridge-bigthree') return handleBridge(req, res, r); // BRIDGE-1
   if (r === 'persona') return handlePersona(req, res); // PERSONA-BIGTHREE-1
   if (r === 'connectors' || r.startsWith('connectors-') || r === 'connector') return handleConnectors(req, res, r);

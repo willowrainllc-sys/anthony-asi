@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/api/notify",
+      "destination": "/api/restore?r=notify"
+    },
+    {
       "source": "/login",
       "destination": "/login.html"
     },
