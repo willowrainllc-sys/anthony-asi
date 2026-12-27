@@ -2,8 +2,8 @@
 // Pure helpers, unit-tested in test_browser_guard.js. No secrets in code:
 // owner key = ASI_CONNECTORS_OWNER_KEY (same as connector MCP), session
 // cookie HMAC secret = ASI_SESSION_SECRET or CONNECTORS_VAULT_SECRET.
-const crypto = require('crypto');
-const dns = require('dns').promises;
+import crypto from 'node:crypto';
+import dns from 'node:dns/promises';
 
 const ALLOWED_ORIGINS = new Set([
   'https://anthonyasi.com',
@@ -195,6 +195,6 @@ function rateOk(key, limit, windowMs, now) {
   return true;
 }
 
-module.exports = { corsOrigin, ownerKeyOk, sessionIdentity, identity,
+export default { corsOrigin, ownerKeyOk, sessionIdentity, identity,
   isPrivateHost, safeUrl, assertPublicDns, robotsAllowed, assertRobots,
   classify, isBrowserRead, rememberSite, siteAllowed, rateOk };

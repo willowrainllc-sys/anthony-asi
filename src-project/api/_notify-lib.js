@@ -1,6 +1,6 @@
 /* Web Push server (RFC 8291/8292) — no deps. Env seat: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT.
    Subscriptions in-memory (durable:false) until Supabase/DB seat; receipts returned per send. */
-const crypto = require('crypto');
+import crypto from 'node:crypto';
 const subs = new Map(); // endpoint -> {app, subscription, toggles, at}
 const b64u = b => Buffer.from(b).toString('base64url');
 const fromB64u = s => Buffer.from(s, 'base64url');
@@ -73,4 +73,4 @@ async function handle(req, res) {
   return json(404, { ok: false, error: 'unknown_action' });
 }
 function readBody(req) { return new Promise(r => { let d = ''; req.on('data', c => d += c); req.on('end', () => r(d)); req.on('error', () => r('')); }); }
-module.exports = { handle, encryptPayload, vapidJwt, _subs: subs };
+export default { handle, encryptPayload, vapidJwt, _subs: subs };
