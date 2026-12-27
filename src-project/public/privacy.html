@@ -108,7 +108,7 @@
 
   <h2>How AI processing works</h2>
   <p>To generate responses, the app sends the content you submit to third-party AI
-  model providers — which may include Google's Gemini API and free/keyless
+  model providers — which may include Google's Gemini API and own-host-only
   model providers — through our server-side functions. The answering model
   is disclosed where the product shows it. Those providers process the content to return a response. Their
   handling of API data is governed by their own terms and privacy policies. Do not
@@ -126,7 +126,7 @@
     may process basic technical information, such as IP addresses and request
     logs, as part of delivering and securing the site.</li>
     <li><strong>AI model providers</strong> (which may include Google's Gemini API
-    for the web app and free/keyless providers for the connector below)
+    for the web app and own-host-only providers for the connector below)
     process the content you submit to generate responses, as described above.</li>
   </ul>
 
@@ -168,7 +168,7 @@
   only (not durable) and secret-looking argument values are redacted from
   summaries. We do not receive or store your provider passwords, and raw
   connector tokens are never returned to clients.</p>
-  <p>For the ask tool, your prompt and context are sent to a free/keyless
+  <p>For the ask tool, your prompt and context are sent to a own-host-only
   third-party model provider to generate the answer, and the answering
   provider/model is disclosed in the reply. Those providers process the prompt
   under their own terms and privacy policies. Do not send secrets, passwords,
